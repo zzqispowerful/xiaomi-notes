@@ -99,12 +99,18 @@ public class GTaskSyncService extends Service {
     /**
      * 处理启动 Intent：从 extras 取出动作类型，分发到「开始 / 取消同步」。
      *
-     * @param intent  携带 ACTION_STRING_NAME 动作的 Intent
+     * @param intent  携带 ACTION_STRING_NAME 动作的 Intent；系统重启服务时为 null
      * @param flags   启动标志，本服务未使用
      * @param startId 本次启动的唯一 id，本服务未使用
-     * @return 有合法动作时返回 START_STICKY（被回收后尽量重启）；否则交给父类默认实现
+     * @return 有合法动作时返回 START_STICKY（被回收后尽量重启）；intent 为 null 时返回
+     *         START_NOT_STICKY；否则交给父类默认实现
      */
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // START_STICKY 的服务被系统杀掉后重启时收不到原 Intent，没有可执行的动作，直接停止
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         Bundle bundle = intent.getExtras();
         // 只处理带约定动作 extra 的 Intent；其余回退到 Service 父类默认行为
         if (bundle != null && bundle.containsKey(ACTION_STRING_NAME)) {

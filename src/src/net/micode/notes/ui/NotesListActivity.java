@@ -68,6 +68,7 @@ import net.micode.notes.model.WorkingNote;
 import net.micode.notes.tool.BackupUtils;
 import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.ResourceParser;
+import net.micode.notes.tool.TrashManager;
 import net.micode.notes.ui.NotesListAdapter.AppWidgetAttribute;
 import net.micode.notes.widget.NoteWidgetProvider_2x;
 import net.micode.notes.widget.NoteWidgetProvider_4x;
@@ -76,6 +77,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.Collections;
 import java.util.HashSet;
 
 /**
@@ -85,16 +87,17 @@ import java.util.HashSet;
  * <ul>
  *   <li>展示根目录、某个子文件夹或通话记录文件夹下的条目，并在三者之间切换；</li>
  *   <li>新建便签、打开便签进入编辑界面；</li>
- *   <li>长按便签进入多选模式，批量删除或移动；</li>
+ *   <li>长按便签进入多选模式，批量删除（移入回收站）或移动；</li>
  *   <li>新建、重命名、删除文件夹；</li>
- *   <li>从选项菜单发起 Google Task 同步、导出文本、搜索和打开设置。</li>
+ *   <li>从选项菜单发起 Google Task 同步、导出文本、搜索、打开回收站和设置。</li>
  * </ul>
  * 主要协作类：
  * <ul>
  *   <li>{@link NotesListAdapter} / {@link NotesListItem} / {@link NoteItemData}：列表的数据绑定、
  *       条目视图和数据模型；</li>
  *   <li>{@link NoteEditActivity}：便签编辑界面；{@link NotesPreferenceActivity}：设置界面；</li>
- *   <li>{@link DataUtils}：批量删除、移动等数据库操作；{@link BackupUtils}：导出文本；</li>
+ *   <li>{@link DataUtils}：批量移动等数据库操作；{@link BackupUtils}：导出文本；</li>
+ *   <li>{@link TrashManager}：删除时移入回收站；{@link TrashActivity}：回收站界面；</li>
  *   <li>{@link GTaskSyncService}：后台同步服务；</li>
  *   <li>{@link NoteWidgetProvider_2x} / {@link NoteWidgetProvider_4x}：便签被删除后需要刷新的
  *       桌面小部件。</li>
@@ -685,12 +688,12 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     }
 
     /**
-     * 在后台批量删除选中的便签，完成后刷新相关桌面小部件并退出多选模式。
+     * 在后台把选中的便签移入回收站，完成后刷新相关桌面小部件并退出多选模式。
      */
     private void batchDelete() {
         new AsyncTask<Void, Void, HashSet<AppWidgetAttribute>>() {
             /**
-             * 后台线程：记录受影响的小部件，然后删除便签或移入回收站。
+             * 后台线程：记录受影响的小部件，然后把便签移入回收站。
              *
              * @param unused 无参数
              * @return 选中便签绑定的小部件属性集合，可能为 null
@@ -698,20 +701,10 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             protected HashSet<AppWidgetAttribute> doInBackground(Void... unused) {
                 // 必须在删除之前取小部件信息，删除后就查不到了
                 HashSet<AppWidgetAttribute> widgets = mNotesListAdapter.getSelectedWidget();
-                if (!isSyncMode()) {
-                    // if not synced, delete notes directly
-                    if (DataUtils.batchDeleteNotes(mContentResolver, mNotesListAdapter
-                            .getSelectedItemIds())) {
-                    } else {
-                        Log.e(TAG, "Delete notes error, should not happens");
-                    }
-                } else {
-                    // in sync mode, we'll move the deleted note into the trash
-                    // folder
-                    if (!DataUtils.batchMoveToFolder(mContentResolver, mNotesListAdapter
-                            .getSelectedItemIds(), Notes.ID_TRASH_FOLER)) {
-                        Log.e(TAG, "Move notes to trash folder error, should not happens");
-                    }
+                // 本地和同步两种模式都进回收站：本地可找回，同步时据此删除云端
+                if (!TrashManager.moveToTrash(mContentResolver,
+                        mNotesListAdapter.getSelectedItemIds())) {
+                    Log.e(TAG, "Move notes to trash folder error, should not happens");
                 }
                 return widgets;
             }
@@ -739,7 +732,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     /**
      * 删除一个文件夹及其中的便签。
      * <p>
-     * 未开启同步时直接删除；开启同步时移入回收站。文件夹内的便签由数据库触发器级联处理。
+     * 未开启同步时，其中的便签移入回收站、空文件夹直接删除；开启同步时整个文件夹移入回收站，
+     * 其中的便签由数据库触发器一并移入。
      *
      * @param folderId 要删除的文件夹 ID，不能是根文件夹
      */
@@ -749,18 +743,16 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             return;
         }
 
-        // 批量接口接收集合，这里只放一个文件夹 ID
-        HashSet<Long> ids = new HashSet<Long>();
-        ids.add(folderId);
         // 删除前先记下文件夹内便签绑定的小部件
         HashSet<AppWidgetAttribute> widgets = DataUtils.getFolderNoteWidget(mContentResolver,
                 folderId);
-        if (!isSyncMode()) {
-            // if not synced, delete folder directly
-            DataUtils.batchDeleteNotes(mContentResolver, ids);
-        } else {
-            // in sync mode, we'll move the deleted folder into the trash folder
-            DataUtils.batchMoveToFolder(mContentResolver, ids, Notes.ID_TRASH_FOLER);
+        // in sync mode, we'll move the deleted folder into the trash folder
+        // 同步模式要保留文件夹记录，同步逻辑靠它删除云端列表
+        boolean deleted = isSyncMode()
+                ? TrashManager.moveToTrash(mContentResolver, Collections.singleton(folderId))
+                : TrashManager.trashFolder(mContentResolver, folderId);
+        if (!deleted) {
+            Log.e(TAG, "Delete folder error " + folderId);
         }
         if (widgets != null) {
             for (AppWidgetAttribute widget : widgets) {
@@ -1170,6 +1162,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             case R.id.menu_search:
                 onSearchRequested();
                 break;
+            case R.id.menu_trash:
+                startActivity(new Intent(this, TrashActivity.class));
+                break;
             default:
                 break;
         }
@@ -1188,7 +1183,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     }
 
     /**
-     * 在后台把便签导出为 SD 卡上的文本文件，完成后用对话框告知结果。
+     * 在后台把便签导出为应用专属外部目录中的文本文件，完成后用对话框告知结果。
      */
     private void exportNoteToText() {
         final BackupUtils backup = BackupUtils.getInstance(NotesListActivity.this);
@@ -1212,7 +1207,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
              */
             @Override
             protected void onPostExecute(Integer result) {
-                // 三种情况：SD 卡未挂载、导出成功（显示文件名和目录）、系统错误
+                // 三种情况：SD 卡未挂载、导出成功（显示完整路径）、系统错误
                 if (result == BackupUtils.STATE_SD_CARD_UNMOUONTED) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(NotesListActivity.this);
                     builder.setTitle(NotesListActivity.this
@@ -1246,7 +1241,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /**
      * 判断是否处于同步模式，即设置中是否已经选了同步账号。
-     * 同步模式下的删除操作改为移入回收站，以便把删除同步到服务端。
+     * 同步模式下删除文件夹要把整个文件夹移入回收站，以便把删除同步到服务端。
      *
      * @return 账号名非空返回 true
      */

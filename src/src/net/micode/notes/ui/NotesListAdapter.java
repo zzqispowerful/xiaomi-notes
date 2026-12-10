@@ -127,6 +127,8 @@ public class NotesListAdapter extends CursorAdapter {
     public void setChoiceMode(boolean mode) {
         mSelectedIndex.clear();
         mChoiceMode = mode;
+        // 立即重绘：批量删除后的列表刷新可能早于退出多选，否则勾选框会残留在别的条目上
+        notifyDataSetChanged();
     }
 
     /**
