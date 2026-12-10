@@ -26,16 +26,36 @@
         android:layout_height="fill_parent"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_title_bar"
+        <!-- 顶部一行：文件夹标题（根目录时隐藏）和溢出菜单按钮。单独占一行，不遮挡列表 -->
+        <LinearLayout
+            android:id="@+id/list_header"
             android:layout_width="fill_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/title_bar_bg"
-            android:visibility="gone"
-            android:gravity="center_vertical"
-            android:singleLine="true"
-            android:textColor="#FFEAD1AE"
-            android:textSize="@dimen/text_font_size_medium" />
+            android:gravity="end|center_vertical">
+
+            <TextView
+                android:id="@+id/tv_title_bar"
+                android:layout_width="0dip"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/title_bar_bg"
+                android:visibility="gone"
+                android:gravity="center_vertical"
+                android:singleLine="true"
+                android:textColor="#FFEAD1AE"
+                android:textSize="@dimen/text_font_size_medium" />
+
+            <ImageButton
+                android:id="@+id/btn_overflow"
+                android:layout_width="@dimen/overflow_button_size"
+                android:layout_height="@dimen/overflow_button_size"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/menu_more"
+                android:focusable="false"
+                android:scaleType="center"
+                android:src="@drawable/ic_overflow"
+                android:tint="#FFEAD1AE" />
+        </LinearLayout>
 
         <ListView
             android:id="@+id/notes_list"

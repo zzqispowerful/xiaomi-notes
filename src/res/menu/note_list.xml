@@ -22,6 +22,10 @@
         android:title="@string/menu_create_folder"/>
 
     <item
+        android:id="@+id/menu_sort"
+        android:title="@string/menu_sort"/>
+
+    <item
         android:id="@+id/menu_export_text"
         android:title="@string/menu_export_text"/>
 
@@ -36,4 +40,8 @@
     <item
         android:id="@+id/menu_search"
         android:title="@string/menu_search"/>
+
+    <item
+        android:id="@+id/menu_trash"
+        android:title="@string/menu_trash"/>
 </menu>

@@ -70,10 +70,13 @@
     <string name="menu_title_select_folder">Select folder</string>
     <string name="menu_move_parent_folder">Parent folder</string>
     <string name="info_note_enter_desktop">Note added to home</string>
-    <string name="alert_message_delete_folder">Confirm to delete folder and its notes?</string>
+    <string name="alert_message_delete_folder">Delete this folder? Its notes will be moved to the trash.</string>
     <string name="alert_title_delete">Delete selected notes</string>
-    <string name="alert_message_delete_notes">Confirm to delete the selected %d notes?</string>
-    <string name="alert_message_delete_note">Confirm to delete this note?</string>
+    <plurals name="alert_message_delete_notes">
+        <item quantity="one">Move the selected %d note to the trash?</item>
+        <item quantity="other">Move the selected %d notes to the trash?</item>
+    </plurals>
+    <string name="alert_message_delete_note">Move this note to the trash?</string>
     <string name="format_move_notes_to_folder">Have moved selected %1$d notes to %2$s folder</string>
     <!-- Error information -->
     <string name="error_sdcard_unmounted">SD card busy, not available now</string>
@@ -83,7 +86,7 @@
     <string name="error_note_empty_for_send_to_desktop">Sorry, can not send and empty note to home</string>
     <string name="success_sdcard_export">Export successful</string>
     <string name="failed_sdcard_export">Export fail</string>
-    <string name="format_exported_file_location">Export text file (%1$s) to SD (%2$s) directory</string>
+    <string name="format_exported_file_location">Notes exported to:\n%2$s/%1$s</string>
     <!-- Sync -->
     <string name="ticker_syncing">Syncing notes...</string>
     <string name="ticker_success">Sync is successful</string>
@@ -131,5 +134,67 @@
         <!-- Case of 0 or 2 or more results. -->
         <item quantity="other"><xliff:g id="number" example="15">%1$s</xliff:g> results for \"<xliff:g id="search" example="???">%2$s</xliff:g>\"</item>
     </plurals>
+
+    <!-- AI assistant -->
+    <string name="menu_ai_assistant">AI assistant</string>
+    <string name="ai_action_summarize">Summarize</string>
+    <string name="ai_action_title">Generate title</string>
+    <string name="ai_action_polish">Polish and rewrite</string>
+    <string name="ai_action_continue">Continue writing</string>
+    <string name="ai_settings_title">AI settings</string>
+    <string name="ai_settings_summary">API address, API key and model of the AI assistant</string>
+    <string name="ai_settings_base_url">API address (https only)</string>
+    <string name="ai_settings_api_key">API key</string>
+    <string name="ai_settings_model">Model</string>
+    <string name="ai_settings_save">Save</string>
+    <string name="ai_settings_saved">AI settings saved</string>
+    <string name="ai_settings_error_url">The API address must be a valid https:// URL</string>
+    <string name="ai_apply_append">Append to end</string>
+    <string name="ai_apply_prepend">Insert at top</string>
+    <string name="ai_apply_replace">Replace text</string>
+    <string name="ai_copy">Copy</string>
+    <string name="ai_copied">Copied to clipboard</string>
+    <string name="ai_result_title">AI result</string>
+    <string name="ai_loading">Waiting for the AI reply…</string>
+    <string name="ai_error_empty_note">The note is empty</string>
+    <string name="ai_error_list_mode">Please leave check list mode first</string>
+    <string name="ai_not_configured">The AI assistant is not configured yet. Please enter an API key first.</string>
+    <string name="ai_go_settings">Open settings</string>
+    <string name="ai_consent_title">Send note content?</string>
+    <string name="ai_consent_message">The note content will be sent to the third-party service you configured.</string>
+    <string name="ai_consent_agree">Agree</string>
+    <plurals name="ai_truncated">
+        <item quantity="one">The note is too long: only the first %1$d character is sent, the rest stays unchanged</item>
+        <item quantity="other">The note is too long: only the first %1$d characters are sent, the rest stays unchanged</item>
+    </plurals>
+    <string name="ai_error_network">Network request failed. Please check the connection and the API address.</string>
+    <string name="ai_error_http">Request failed (HTTP %1$d): %2$s</string>
+    <string name="ai_error_bad_response">The service returned an unreadable or empty reply</string>
+    <string name="ai_error_invalid_key">The API key contains invalid characters</string>
+
+    <!-- Trash -->
+    <string name="menu_trash">Trash</string>
+    <string name="trash_title">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_empty_button">Empty trash</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_confirm_delete">This note cannot be recovered after deletion. Delete it forever?</string>
+    <string name="trash_confirm_empty">Everything in the trash will be deleted forever. Continue?</string>
+    <string name="trash_no_text">(No text)</string>
+    <string name="trash_operation_failed">The operation failed</string>
+
+    <!-- Overflow menu, sorting, word count, reminder notification -->
+    <string name="menu_more">More options</string>
+    <string name="menu_sort">Sort by</string>
+    <string name="sort_by_modified">Modified time</string>
+    <string name="sort_by_created">Created time</string>
+    <string name="sort_by_content">First character</string>
+    <plurals name="word_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <string name="alarm_channel_name">Note reminders</string>
+    <string name="alarm_notification_title">Note reminder</string>
 
 </resources>

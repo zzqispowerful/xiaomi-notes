@@ -68,9 +68,11 @@
     <string name="menu_move_parent_folder">上一級文件夾</string>
     <string name="info_note_enter_desktop">已添加到桌面</string>
     <string name="alert_title_delete">刪除</string>
-    <string name="alert_message_delete_notes">确认要刪除所選的 %d 條便籤嗎?</string>
-    <string name="alert_message_delete_note">确认要删除該條便籤嗎?</string>
-    <string name="alert_message_delete_folder">確認刪除檔夾及所包含的便簽嗎？</string>
+    <plurals name="alert_message_delete_notes">
+        <item quantity="other">所選的 %d 條便籤將移入回收站，確認刪除嗎？</item>
+    </plurals>
+    <string name="alert_message_delete_note">該條便籤將移入回收站，確認刪除嗎？</string>
+    <string name="alert_message_delete_folder">確認刪除該文件夾嗎？其中的便籤將移入回收站。</string>
     <string name="error_sdcard_unmounted">SD卡被佔用，不能操作</string>
     <string name="error_sdcard_export">導出TXT時發生錯誤，請檢查SD卡</string>
     <string name="error_note_not_exist">要查看的便籤不存在</string>
@@ -78,7 +80,7 @@
     <string name="error_note_empty_for_send_to_desktop">不能將空便籤發送到桌面</string>
     <string name="success_sdcard_export">導出成功</string>
     <string name="failed_sdcard_export">導出失敗</string>
-    <string name="format_exported_file_location">已將文本文件(%1$s)導出至SD(%2$s)目錄</string>
+    <string name="format_exported_file_location">已將文本文件導出到：\n%2$s/%1$s</string>
     <!-- Sync -->
     <string name="ticker_syncing">同步便簽...</string>
     <string name="ticker_success">同步成功</string>
@@ -123,5 +125,65 @@
     <plurals name="search_results_title">
         <item quantity="other"><xliff:g id="NUMBER">%1$s</xliff:g> 條符合”<xliff:g id="SEARCH">%2$s</xliff:g>“的搜尋結果</item>
     </plurals>
+
+    <!-- AI assistant -->
+    <string name="menu_ai_assistant">AI 助手</string>
+    <string name="ai_action_summarize">總結摘要</string>
+    <string name="ai_action_title">生成標題</string>
+    <string name="ai_action_polish">潤色改寫</string>
+    <string name="ai_action_continue">續寫</string>
+    <string name="ai_settings_title">AI 設置</string>
+    <string name="ai_settings_summary">AI 助手的接口地址、API Key 和模型</string>
+    <string name="ai_settings_base_url">接口地址（僅支持 https）</string>
+    <string name="ai_settings_api_key">API Key</string>
+    <string name="ai_settings_model">模型名稱</string>
+    <string name="ai_settings_save">保存</string>
+    <string name="ai_settings_saved">AI 設置已保存</string>
+    <string name="ai_settings_error_url">接口地址必須是合法的 https:// 地址</string>
+    <string name="ai_apply_append">追加到末尾</string>
+    <string name="ai_apply_prepend">插到開頭</string>
+    <string name="ai_apply_replace">替換正文</string>
+    <string name="ai_copy">複製</string>
+    <string name="ai_copied">已複製到剪貼簿</string>
+    <string name="ai_result_title">AI 結果</string>
+    <string name="ai_loading">正在等待 AI 回覆…</string>
+    <string name="ai_error_empty_note">便籤內容爲空</string>
+    <string name="ai_error_list_mode">請先退出清單模式</string>
+    <string name="ai_not_configured">尚未配置 AI 助手，請先填寫 API Key。</string>
+    <string name="ai_go_settings">去設置</string>
+    <string name="ai_consent_title">發送便籤內容？</string>
+    <string name="ai_consent_message">便籤內容會發送給所配置的第三方服務。</string>
+    <string name="ai_consent_agree">同意</string>
+    <plurals name="ai_truncated">
+        <item quantity="other">正文過長，只發送前 %1$d 個字符，其餘內容保持不變</item>
+    </plurals>
+    <string name="ai_error_network">網絡請求失敗，請檢查網絡和接口地址</string>
+    <string name="ai_error_http">請求失敗（HTTP %1$d）：%2$s</string>
+    <string name="ai_error_bad_response">服務返回的內容無法解析或爲空</string>
+    <string name="ai_error_invalid_key">API Key 含有非法字符</string>
+
+    <!-- Trash -->
+    <string name="menu_trash">回收站</string>
+    <string name="trash_title">回收站</string>
+    <string name="trash_empty">回收站是空的</string>
+    <string name="trash_empty_button">清空回收站</string>
+    <string name="trash_restore">恢復</string>
+    <string name="trash_delete_forever">徹底刪除</string>
+    <string name="trash_confirm_delete">徹底刪除後無法找回，確認刪除這條便籤嗎？</string>
+    <string name="trash_confirm_empty">回收站中的全部內容將被徹底刪除且無法找回，確認清空嗎？</string>
+    <string name="trash_no_text">（無文字內容）</string>
+    <string name="trash_operation_failed">操作失敗</string>
+
+    <!-- Overflow menu, sorting, word count, reminder notification -->
+    <string name="menu_more">更多選項</string>
+    <string name="menu_sort">排序方式</string>
+    <string name="sort_by_modified">修改時間</string>
+    <string name="sort_by_created">建立時間</string>
+    <string name="sort_by_content">內容首字</string>
+    <plurals name="word_count">
+        <item quantity="other">%d 字</item>
+    </plurals>
+    <string name="alarm_channel_name">便籤提醒</string>
+    <string name="alarm_notification_title">便籤提醒</string>
 
 </resources>

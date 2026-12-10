@@ -24,22 +24,47 @@ import net.micode.notes.data.Notes;
 import net.micode.notes.tool.ResourceParser;
 
 
+/**
+ * 2x 尺寸便签桌面部件，是 {@link NoteWidgetProvider} 的具体实现之一。
+ * <p>在 AndroidManifest.xml 中注册为接收 ACTION_APPWIDGET_UPDATE 的 receiver，
+ * 并把 widget_2x 布局、2x 专用背景资源和 TYPE_WIDGET_2X 提供给基类；
+ * 界面层（NoteEditActivity、NotesListActivity）也按这个类型发刷新广播。</p>
+ */
 public class NoteWidgetProvider_2x extends NoteWidgetProvider {
+    /**
+     * 生命周期回调：系统或应用请求刷新部件时，交给基类执行实际的界面更新。
+     * @param context 上下文
+     * @param appWidgetManager 部件管理器
+     * @param appWidgetIds 需要刷新的部件 ID 数组
+     */
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         super.update(context, appWidgetManager, appWidgetIds);
     }
 
+    /**
+     * 提供 2x 部件的布局。
+     * @return R.layout.widget_2x
+     */
     @Override
     protected int getLayoutId() {
         return R.layout.widget_2x;
     }
 
+    /**
+     * 把背景色编号映射为 2x 尺寸对应的背景图资源。
+     * @param bgId 背景色编号
+     * @return 2x 背景 drawable 资源 ID
+     */
     @Override
     protected int getBgResourceId(int bgId) {
         return ResourceParser.WidgetBgResources.getWidget2xBgResource(bgId);
     }
 
+    /**
+     * 声明本部件类型，供基类写入点击意图的 INTENT_EXTRA_WIDGET_TYPE。
+     * @return Notes.TYPE_WIDGET_2X
+     */
     @Override
     protected int getWidgetType() {
         return Notes.TYPE_WIDGET_2X;

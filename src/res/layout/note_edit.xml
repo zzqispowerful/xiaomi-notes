@@ -38,6 +38,17 @@
                 android:layout_weight="1"
                 android:layout_gravity="left|center_vertical"
                 android:layout_marginRight="8dip"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textAppearance="@style/TextAppearanceSecondaryItem" />
+
+            <TextView
+                android:id="@+id/tv_word_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="8dip"
+                android:singleLine="true"
                 android:textAppearance="@style/TextAppearanceSecondaryItem" />
 
             <ImageView
@@ -55,6 +66,21 @@
                 android:layout_marginLeft="2dip"
                 android:layout_marginRight="8dip"
                 android:textAppearance="@style/TextAppearanceSecondaryItem" />
+
+            <!-- 右边距给覆盖在右上角的换背景色点击区让位，否则点按钮右半边会被它拦走。
+                 不可获得焦点，免得接键盘打字时按键落到按钮上弹出菜单 -->
+            <ImageButton
+                android:id="@+id/btn_overflow"
+                android:layout_width="@dimen/overflow_button_size"
+                android:layout_height="@dimen/overflow_button_size"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="@dimen/overflow_margin_color_button"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/menu_more"
+                android:focusable="false"
+                android:scaleType="center"
+                android:src="@drawable/ic_overflow"
+                android:tint="#99000000" />
 
             <ImageButton
                 android:layout_width="wrap_content"
@@ -128,7 +154,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/note_edit_color_selector_panel"
-        android:layout_marginTop="30dip"
+        android:layout_marginTop="37dip"
         android:layout_marginRight="8dip"
         android:layout_gravity="top|right"
         android:visibility="gone">
