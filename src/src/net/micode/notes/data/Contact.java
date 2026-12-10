@@ -75,29 +75,24 @@ public class Contact {
         // 把模板中的占位符 '+' 换成号码的末位匹配串；selection 里 '?' 由 phoneNumber 绑定
         String selection = CALLER_ID_SELECTION.replace("+",
                 PhoneNumberUtils.toCallerIDMinMatch(phoneNumber));
-        Cursor cursor = context.getContentResolver().query(
+        // try-with-resources：包括"游标非空但没有任何行"在内的所有路径都会关闭游标
+        try (Cursor cursor = context.getContentResolver().query(
                 Data.CONTENT_URI,
                 new String [] { Phone.DISPLAY_NAME },
                 selection,
                 new String[] { phoneNumber },
-                null);
-
-        if (cursor != null && cursor.moveToFirst()) {
-            try {
+                null)) {
+            if (cursor != null && cursor.moveToFirst()) {
                 // 投影只有 DISPLAY_NAME 一列，因此直接取第 0 列
                 String name = cursor.getString(0);
                 sContactCache.put(phoneNumber, name);
                 return name;
-            } catch (IndexOutOfBoundsException e) {
-                // 取列越界说明提供者返回的游标与投影不符，记日志并按"查无此人"处理
-                Log.e(TAG, " Cursor get string error " + e.toString());
-                return null;
-            } finally {
-                // 正常返回与异常返回两条路径都要关闭游标，故放在 finally
-                cursor.close();
             }
-        } else {
             Log.d(TAG, "No contact matched with number:" + phoneNumber);
+            return null;
+        } catch (IndexOutOfBoundsException e) {
+            // 取列越界说明提供者返回的游标与投影不符，记日志并按"查无此人"处理
+            Log.e(TAG, "Cursor get string error", e);
             return null;
         }
     }

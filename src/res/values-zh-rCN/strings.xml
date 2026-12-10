@@ -123,4 +123,38 @@
         <item quantity="other"><xliff:g id="NUMBER">%1$s</xliff:g> 条符合“<xliff:g id="SEARCH">%2$s</xliff:g>”的搜索结果</item>
     </plurals>
 
+    <!-- AI assistant -->
+    <string name="menu_ai_assistant">AI 助手</string>
+    <string name="ai_action_summarize">总结摘要</string>
+    <string name="ai_action_title">生成标题</string>
+    <string name="ai_action_polish">润色改写</string>
+    <string name="ai_action_continue">续写</string>
+    <string name="ai_settings_title">AI 设置</string>
+    <string name="ai_settings_summary">AI 助手的接口地址、API Key 和模型</string>
+    <string name="ai_settings_base_url">接口地址（仅支持 https）</string>
+    <string name="ai_settings_api_key">API Key</string>
+    <string name="ai_settings_model">模型名</string>
+    <string name="ai_settings_save">保存</string>
+    <string name="ai_settings_saved">AI 设置已保存</string>
+    <string name="ai_settings_error_url">接口地址必须是合法的 https:// 地址</string>
+    <string name="ai_apply_append">追加到末尾</string>
+    <string name="ai_apply_prepend">插到开头</string>
+    <string name="ai_apply_replace">替换正文</string>
+    <string name="ai_copy">复制</string>
+    <string name="ai_copied">已复制到剪贴板</string>
+    <string name="ai_result_title">AI 结果</string>
+    <string name="ai_loading">正在等待 AI 回复…</string>
+    <string name="ai_error_empty_note">便签内容为空</string>
+    <string name="ai_error_list_mode">请先退出清单模式</string>
+    <string name="ai_not_configured">尚未配置 AI 助手，请先填写 API Key。</string>
+    <string name="ai_go_settings">去设置</string>
+    <string name="ai_consent_title">发送便签内容？</string>
+    <string name="ai_consent_message">便签内容会发送给所配置的第三方服务。</string>
+    <string name="ai_consent_agree">同意</string>
+    <string name="ai_truncated">正文过长，只发送前 %1$d 个字符，其余内容保持不变</string>
+    <string name="ai_error_network">网络请求失败，请检查网络和接口地址</string>
+    <string name="ai_error_http">请求失败（HTTP %1$d）：%2$s</string>
+    <string name="ai_error_bad_response">服务返回的内容无法解析或为空</string>
+    <string name="ai_error_invalid_key">API Key 含有非法字符</string>
+
 </resources>

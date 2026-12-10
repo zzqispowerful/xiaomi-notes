@@ -31,6 +31,10 @@
         android:title="@string/menu_list_mode" />
 
     <item
+        android:id="@+id/menu_ai_assistant"
+        android:title="@string/menu_ai_assistant"/>
+
+    <item
         android:id="@+id/menu_share"
         android:title="@string/menu_share"/>
 

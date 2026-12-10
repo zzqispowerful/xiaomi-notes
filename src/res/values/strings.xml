@@ -132,4 +132,38 @@
         <item quantity="other"><xliff:g id="number" example="15">%1$s</xliff:g> results for \"<xliff:g id="search" example="???">%2$s</xliff:g>\"</item>
     </plurals>
 
+    <!-- AI assistant -->
+    <string name="menu_ai_assistant">AI assistant</string>
+    <string name="ai_action_summarize">Summarize</string>
+    <string name="ai_action_title">Generate title</string>
+    <string name="ai_action_polish">Polish and rewrite</string>
+    <string name="ai_action_continue">Continue writing</string>
+    <string name="ai_settings_title">AI settings</string>
+    <string name="ai_settings_summary">API address, API key and model of the AI assistant</string>
+    <string name="ai_settings_base_url">API address (https only)</string>
+    <string name="ai_settings_api_key">API key</string>
+    <string name="ai_settings_model">Model</string>
+    <string name="ai_settings_save">Save</string>
+    <string name="ai_settings_saved">AI settings saved</string>
+    <string name="ai_settings_error_url">The API address must be a valid https:// URL</string>
+    <string name="ai_apply_append">Append to end</string>
+    <string name="ai_apply_prepend">Insert at top</string>
+    <string name="ai_apply_replace">Replace text</string>
+    <string name="ai_copy">Copy</string>
+    <string name="ai_copied">Copied to clipboard</string>
+    <string name="ai_result_title">AI result</string>
+    <string name="ai_loading">Waiting for the AI reply…</string>
+    <string name="ai_error_empty_note">The note is empty</string>
+    <string name="ai_error_list_mode">Please leave check list mode first</string>
+    <string name="ai_not_configured">The AI assistant is not configured yet. Please enter an API key first.</string>
+    <string name="ai_go_settings">Open settings</string>
+    <string name="ai_consent_title">Send note content?</string>
+    <string name="ai_consent_message">The note content will be sent to the third-party service you configured.</string>
+    <string name="ai_consent_agree">Agree</string>
+    <string name="ai_truncated">The note is too long: only the first %1$d characters are sent, the rest stays unchanged</string>
+    <string name="ai_error_network">Network request failed. Please check the connection and the API address.</string>
+    <string name="ai_error_http">Request failed (HTTP %1$d): %2$s</string>
+    <string name="ai_error_bad_response">The service returned an unreadable or empty reply</string>
+    <string name="ai_error_invalid_key">The API key contains invalid characters</string>
+
 </resources>
