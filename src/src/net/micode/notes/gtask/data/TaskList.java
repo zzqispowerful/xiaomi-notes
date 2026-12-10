@@ -180,9 +180,10 @@ public class TaskList extends Node {
      * @param js 本地文件夹 JSON
      */
     public void setContentByLocalJSON(JSONObject js) {
-        // 入参为空或缺少 meta_note 时只记录告警，随后仍进入 try 继续解析。
+        // 入参为空或缺少 meta_note 时无内容可解析，告警后直接返回。
         if (js == null || !js.has(GTaskStringUtils.META_HEAD_NOTE)) {
             Log.w(TAG, "setContentByLocalJSON: nothing is avaiable");
+            return;
         }
 
         try {
@@ -308,12 +309,13 @@ public class TaskList extends Node {
         boolean ret = false;
         // 只接受非空且尚未在本列表中的任务，避免重复添加。
         if (task != null && !mChildren.contains(task)) {
+            // 前驱必须在添加之前取，添加之后末尾元素就是任务自己了。
+            Task priorSibling = mChildren.isEmpty() ? null : mChildren.get(mChildren.size() - 1);
             ret = mChildren.add(task);
             // 添加成功后建立任务在子任务链中的前驱兄弟与父列表引用。
             if (ret) {
                 // need to set prior sibling and parent
-                task.setPriorSibling(mChildren.isEmpty() ? null : mChildren
-                        .get(mChildren.size() - 1));
+                task.setPriorSibling(priorSibling);
                 task.setParent(this);
             }
         }

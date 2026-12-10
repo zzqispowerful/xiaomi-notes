@@ -70,10 +70,10 @@
     <string name="menu_title_select_folder">Select folder</string>
     <string name="menu_move_parent_folder">Parent folder</string>
     <string name="info_note_enter_desktop">Note added to home</string>
-    <string name="alert_message_delete_folder">Confirm to delete folder and its notes?</string>
+    <string name="alert_message_delete_folder">Delete this folder? Its notes will be moved to the trash.</string>
     <string name="alert_title_delete">Delete selected notes</string>
-    <string name="alert_message_delete_notes">Confirm to delete the selected %d notes?</string>
-    <string name="alert_message_delete_note">Confirm to delete this note?</string>
+    <string name="alert_message_delete_notes">Move the selected %d notes to the trash?</string>
+    <string name="alert_message_delete_note">Move this note to the trash?</string>
     <string name="format_move_notes_to_folder">Have moved selected %1$d notes to %2$s folder</string>
     <!-- Error information -->
     <string name="error_sdcard_unmounted">SD card busy, not available now</string>
@@ -83,7 +83,7 @@
     <string name="error_note_empty_for_send_to_desktop">Sorry, can not send and empty note to home</string>
     <string name="success_sdcard_export">Export successful</string>
     <string name="failed_sdcard_export">Export fail</string>
-    <string name="format_exported_file_location">Export text file (%1$s) to SD (%2$s) directory</string>
+    <string name="format_exported_file_location">Notes exported to:\n%2$s/%1$s</string>
     <!-- Sync -->
     <string name="ticker_syncing">Syncing notes...</string>
     <string name="ticker_success">Sync is successful</string>
@@ -165,5 +165,17 @@
     <string name="ai_error_http">Request failed (HTTP %1$d): %2$s</string>
     <string name="ai_error_bad_response">The service returned an unreadable or empty reply</string>
     <string name="ai_error_invalid_key">The API key contains invalid characters</string>
+
+    <!-- Trash -->
+    <string name="menu_trash">Trash</string>
+    <string name="trash_title">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_empty_button">Empty trash</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_confirm_delete">This note cannot be recovered after deletion. Delete it forever?</string>
+    <string name="trash_confirm_empty">Everything in the trash will be deleted forever. Continue?</string>
+    <string name="trash_no_text">(No text)</string>
+    <string name="trash_operation_failed">The operation failed</string>
 
 </resources>

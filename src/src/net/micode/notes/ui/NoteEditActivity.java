@@ -61,13 +61,14 @@ import net.micode.notes.model.WorkingNote.NoteSettingChangedListener;
 import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.tool.ResourceParser.TextAppearanceResources;
+import net.micode.notes.tool.TrashManager;
 import net.micode.notes.ui.DateTimePickerDialog.OnDateTimeSetListener;
 import net.micode.notes.ui.NoteEditText.OnTextViewChangeListener;
 import net.micode.notes.widget.NoteWidgetProvider_2x;
 import net.micode.notes.widget.NoteWidgetProvider_4x;
 
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -82,7 +83,8 @@ import java.util.regex.Pattern;
  * onBackPressed）里把编辑内容保存回数据库，并按需刷新桌面小部件。
  *
  * 主要协作类：WorkingNote（内存中的笔记模型，通过 NoteSettingChangedListener 回调本页刷新界面）、
- * DataUtils（数据库增删改查）、ResourceParser / TextAppearanceResources（背景与字体资源映射）、
+ * DataUtils（数据库增删改查）、TrashManager（删除时移入回收站）、
+ * ResourceParser / TextAppearanceResources（背景与字体资源映射）、
  * DateTimePickerDialog 与 NoteEditText（提醒时间选择、清单输入控件）、NotesListActivity（列表页，
  * 本页以 setResult(RESULT_OK) 通知其刷新）、AlarmReceiver 与 NoteWidgetProvider_2x / _4x
  * （提醒广播与桌面小部件）。在整个应用中位于 UI 层，与 NotesListActivity 共同构成主界面。
@@ -766,37 +768,17 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     /**
-     * 删除当前笔记：未同步时直接从数据库删除，已同步（登录了同步账号）时移入回收站文件夹以
-     * 便于云端同步删除；最后把 WorkingNote 标记为已删除，避免 onPause 再次把它保存回来。
+     * 删除当前笔记：移入回收站（本地可找回，已登录同步账号时据此删除云端），
+     * 最后把 WorkingNote 标记为已删除，避免 onPause 再次把它保存回来。
      */
     private void deleteCurrentNote() {
-        if (mWorkingNote.existInDatabase()) {
-            HashSet<Long> ids = new HashSet<Long>();
-            long id = mWorkingNote.getNoteId();
-            if (id != Notes.ID_ROOT_FOLDER) {
-                ids.add(id);
-            } else {
-                Log.d(TAG, "Wrong note id, should not happen");
-            }
-            if (!isSyncMode()) {
-                if (!DataUtils.batchDeleteNotes(getContentResolver(), ids)) {
-                    Log.e(TAG, "Delete Note error");
-                }
-            } else {
-                if (!DataUtils.batchMoveToFolder(getContentResolver(), ids, Notes.ID_TRASH_FOLER)) {
-                    Log.e(TAG, "Move notes to trash folder error, should not happens");
-                }
-            }
+        // 先把界面上未保存的改动落库，从回收站恢复时拿到的才是删除前看到的内容
+        saveNote();
+        if (mWorkingNote.existInDatabase() && !TrashManager.moveToTrash(getContentResolver(),
+                Collections.singleton(mWorkingNote.getNoteId()))) {
+            Log.e(TAG, "Move note to trash folder error");
         }
         mWorkingNote.markDeleted(true);
-    }
-
-    /**
-     * 判断当前是否处于同步模式（即用户配置过 Google 同步账号）。
-     * @return 已配置同步账号返回 true，否则 false
-     */
-    private boolean isSyncMode() {
-        return NotesPreferenceActivity.getSyncAccountName(this).trim().length() > 0;
     }
 
     /**

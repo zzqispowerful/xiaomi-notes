@@ -234,10 +234,11 @@ public class Task extends Node {
      * @param js 本地内容 JSON
      */
     public void setContentByLocalJSON(JSONObject js) {
-        // 入参为空或缺少 meta_note/meta_data 时只记录告警，随后仍进入 try 继续解析。
+        // 入参为空或缺少 meta_note/meta_data 时无内容可解析，告警后直接返回。
         if (js == null || !js.has(GTaskStringUtils.META_HEAD_NOTE)
                 || !js.has(GTaskStringUtils.META_HEAD_DATA)) {
             Log.w(TAG, "setContentByLocalJSON: nothing is avaiable");
+            return;
         }
 
         try {

@@ -31,21 +31,23 @@ import net.micode.notes.data.Notes.NoteColumns;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UnsupportedEncodingException;
 
 
 /**
  * 便签备份（导出为文本）工具类。
  * <p>
  * 采用单例模式，将数据库中的所有便签（含文件夹结构与通话记录）导出为
- * 便于用户阅读的纯文本文件，保存到 SD 卡指定目录。真正的导出逻辑由内部类
+ * 便于用户阅读的纯文本文件（UTF-8），保存到应用专属外部目录。真正的导出逻辑由内部类
  * {@link TextExport} 完成。导出结果以 {@link #STATE_SUCCESS} 等状态码表示。
  * </p>
  */
 public class BackupUtils {
     private static final String TAG = "BackupUtils";
+    /** 导出文件使用的字符编码 */
+    private static final String EXPORT_CHARSET = "UTF-8";
     // Singleton stuff
     // 单例实例。
     private static BackupUtils sInstance;
@@ -125,7 +127,7 @@ public class BackupUtils {
     /**
      * 获取导出文件所在目录。
      *
-     * @return 目录路径
+     * @return 目录的绝对路径
      */
     public String getExportedTextFileDir() {
         return mTextExport.mFileDirectory;
@@ -315,71 +317,80 @@ public class BackupUtils {
                 return STATE_SD_CARD_UNMOUONTED;
             }
 
-            PrintStream ps = getExportToTextPrintStream();
-            if (ps == null) {
-                Log.e(TAG, "get print stream error");
-                return STATE_SYSTEM_ERROR;
+            // 打印流为 null 时 try-with-resources 不会对它调用 close
+            try (PrintStream ps = getExportToTextPrintStream()) {
+                if (ps == null) {
+                    Log.e(TAG, "get print stream error");
+                    return STATE_SYSTEM_ERROR;
+                }
+                exportFolders(ps);
+                exportRootNotes(ps);
+                // PrintStream 不抛 IOException，写盘失败（如空间不足）只能靠 checkError 发现
+                if (ps.checkError()) {
+                    Log.e(TAG, "write exported file error");
+                    return STATE_SYSTEM_ERROR;
+                }
             }
+            return STATE_SUCCESS;
+        }
+
+        /**
+         * 导出各文件夹（含通话记录文件夹）及其中的便签。
+         *
+         * @param ps 目标打印流
+         */
+        private void exportFolders(PrintStream ps) {
             // First export folder and its notes
             // 查询所有文件夹（排除回收站）以及通话记录文件夹。
-            Cursor folderCursor = mContext.getContentResolver().query(
+            try (Cursor folderCursor = mContext.getContentResolver().query(
                     Notes.CONTENT_NOTE_URI,
                     NOTE_PROJECTION,
                     "(" + NoteColumns.TYPE + "=" + Notes.TYPE_FOLDER + " AND "
                             + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER + ") OR "
-                            + NoteColumns.ID + "=" + Notes.ID_CALL_RECORD_FOLDER, null, null);
-
-            if (folderCursor != null) {
-                if (folderCursor.moveToFirst()) {
-                    do {
-                        // Print folder's name
-                        String folderName = "";
-                        // 通话记录文件夹使用固定的显示名，其它文件夹用摘要字段作名称。
-                        if(folderCursor.getLong(NOTE_COLUMN_ID) == Notes.ID_CALL_RECORD_FOLDER) {
-                            folderName = mContext.getString(R.string.call_record_folder_name);
-                        } else {
-                            folderName = folderCursor.getString(NOTE_COLUMN_SNIPPET);
-                        }
-                        if (!TextUtils.isEmpty(folderName)) {
-                            ps.println(String.format(getFormat(FORMAT_FOLDER_NAME), folderName));
-                        }
-                        String folderId = folderCursor.getString(NOTE_COLUMN_ID);
-                        exportFolderToText(folderId, ps);
-                    } while (folderCursor.moveToNext());
+                            + NoteColumns.ID + "=" + Notes.ID_CALL_RECORD_FOLDER, null, null)) {
+                while (folderCursor != null && folderCursor.moveToNext()) {
+                    // Print folder's name
+                    String folderName;
+                    // 通话记录文件夹使用固定的显示名，其它文件夹用摘要字段作名称。
+                    if (folderCursor.getLong(NOTE_COLUMN_ID) == Notes.ID_CALL_RECORD_FOLDER) {
+                        folderName = mContext.getString(R.string.call_record_folder_name);
+                    } else {
+                        folderName = folderCursor.getString(NOTE_COLUMN_SNIPPET);
+                    }
+                    if (!TextUtils.isEmpty(folderName)) {
+                        ps.println(String.format(getFormat(FORMAT_FOLDER_NAME), folderName));
+                    }
+                    exportFolderToText(folderCursor.getString(NOTE_COLUMN_ID), ps);
                 }
-                folderCursor.close();
             }
+        }
 
+        /**
+         * 导出根目录下未归入任何文件夹的便签（父 ID 为 0，回收站中的便签自然不在其中）。
+         *
+         * @param ps 目标打印流
+         */
+        private void exportRootNotes(PrintStream ps) {
             // Export notes in root's folder
-            // 导出根目录（父 ID 为 0）下未归入任何文件夹的便签。
-            Cursor noteCursor = mContext.getContentResolver().query(
+            try (Cursor noteCursor = mContext.getContentResolver().query(
                     Notes.CONTENT_NOTE_URI,
                     NOTE_PROJECTION,
-                    NoteColumns.TYPE + "=" + +Notes.TYPE_NOTE + " AND " + NoteColumns.PARENT_ID
-                            + "=0", null, null);
-
-            if (noteCursor != null) {
-                if (noteCursor.moveToFirst()) {
-                    do {
-                        ps.println(String.format(getFormat(FORMAT_NOTE_DATE), DateFormat.format(
-                                mContext.getString(R.string.format_datetime_mdhm),
-                                noteCursor.getLong(NOTE_COLUMN_MODIFIED_DATE))));
-                        // Query data belong to this note
-                        String noteId = noteCursor.getString(NOTE_COLUMN_ID);
-                        exportNoteToText(noteId, ps);
-                    } while (noteCursor.moveToNext());
+                    NoteColumns.TYPE + "=" + Notes.TYPE_NOTE + " AND " + NoteColumns.PARENT_ID
+                            + "=" + Notes.ID_ROOT_FOLDER, null, null)) {
+                while (noteCursor != null && noteCursor.moveToNext()) {
+                    ps.println(String.format(getFormat(FORMAT_NOTE_DATE), DateFormat.format(
+                            mContext.getString(R.string.format_datetime_mdhm),
+                            noteCursor.getLong(NOTE_COLUMN_MODIFIED_DATE))));
+                    // Query data belong to this note
+                    exportNoteToText(noteCursor.getString(NOTE_COLUMN_ID), ps);
                 }
-                noteCursor.close();
             }
-            ps.close();
-
-            return STATE_SUCCESS;
         }
 
         /**
          * Get a print stream pointed to the file {@generateExportedTextFile}
          * <p>
-         * 创建（或复用）SD 卡上的导出文件并返回指向它的打印流。
+         * 创建（或覆盖）导出文件并返回指向它的 UTF-8 打印流。
          * </p>
          *
          * @return 打印流；文件创建或打开失败时返回 null
@@ -392,62 +403,44 @@ public class BackupUtils {
                 return null;
             }
             mFileName = file.getName();
-            mFileDirectory = mContext.getString(R.string.file_path);
-            PrintStream ps = null;
+            mFileDirectory = file.getParent();
             try {
-                FileOutputStream fos = new FileOutputStream(file);
-                ps = new PrintStream(fos);
-            } catch (FileNotFoundException e) {
-                e.printStackTrace();
-                return null;
-            } catch (NullPointerException e) {
-                e.printStackTrace();
+                return new PrintStream(file, EXPORT_CHARSET);
+            } catch (FileNotFoundException | UnsupportedEncodingException e) {
+                Log.e(TAG, "open exported file failed", e);
                 return null;
             }
-            return ps;
         }
     }
 
     /**
      * Generate the text file to store imported data
      * <p>
-     * 在 SD 卡上生成用于存放导出数据的文本文件；目录不存在时先创建，
-     * 文件名按当前日期格式化生成。
+     * 在应用专属外部目录（无需任何权限，分区存储下也可写）中确定导出文件的位置；
+     * 子目录不存在时先创建，文件名按当前日期格式化生成。
      * </p>
      *
      * @param context             上下文
-     * @param filePathResId       目录路径字符串资源 ID
+     * @param filePathResId       子目录路径字符串资源 ID
      * @param fileNameFormatResId 文件名格式字符串资源 ID
-     * @return 生成的文件；创建失败时返回 null
+     * @return 导出文件（尚未创建内容）；目录不可用时返回 null
      */
     private static File generateFileMountedOnSDcard(Context context, int filePathResId, int fileNameFormatResId) {
-        StringBuilder sb = new StringBuilder();
-        // 拼接 SD 卡根目录 + 资源中定义的子目录。
-        sb.append(Environment.getExternalStorageDirectory());
-        sb.append(context.getString(filePathResId));
-        File filedir = new File(sb.toString());
+        File root = context.getExternalFilesDir(null);
+        if (root == null) {
+            Log.e(TAG, "external files dir is not available");
+            return null;
+        }
+        File fileDir = new File(root, context.getString(filePathResId));
+        if (!fileDir.isDirectory() && !fileDir.mkdirs()) {
+            Log.e(TAG, "create export directory failed: " + fileDir);
+            return null;
+        }
         // 在目录后追加按日期格式化的文件名。
-        sb.append(context.getString(
+        return new File(fileDir, context.getString(
                 fileNameFormatResId,
                 DateFormat.format(context.getString(R.string.format_date_ymd),
                         System.currentTimeMillis())));
-        File file = new File(sb.toString());
-
-        try {
-            if (!filedir.exists()) {
-                filedir.mkdir();
-            }
-            if (!file.exists()) {
-                file.createNewFile();
-            }
-            return file;
-        } catch (SecurityException e) {
-            e.printStackTrace();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        return null;
     }
 }
 

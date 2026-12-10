@@ -162,25 +162,16 @@ public class DataUtils {
      */
     public static int getUserFolderCount(ContentResolver resolver) {
         // 使用聚合函数 COUNT(*) 直接让数据库统计行数。
-        Cursor cursor =resolver.query(Notes.CONTENT_NOTE_URI,
+        try (Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String[] { "COUNT(*)" },
                 NoteColumns.TYPE + "=? AND " + NoteColumns.PARENT_ID + "<>?",
                 new String[] { String.valueOf(Notes.TYPE_FOLDER), String.valueOf(Notes.ID_TRASH_FOLER)},
-                null);
-
-        int count = 0;
-        if(cursor != null) {
-            if(cursor.moveToFirst()) {
-                try {
-                    count = cursor.getInt(0);
-                } catch (IndexOutOfBoundsException e) {
-                    Log.e(TAG, "get folder count failed:" + e.toString());
-                } finally {
-                    cursor.close();
-                }
+                null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursor.getInt(0);
             }
         }
-        return count;
+        return 0;
     }
 
     /**
@@ -192,20 +183,14 @@ public class DataUtils {
      * @return 存在且可见返回 true
      */
     public static boolean visibleInNoteDatabase(ContentResolver resolver, long noteId, int type) {
-        Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
+        try (Cursor cursor = resolver.query(
+                ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
                 null,
                 NoteColumns.TYPE + "=? AND " + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER,
                 new String [] {String.valueOf(type)},
-                null);
-
-        boolean exist = false;
-        if (cursor != null) {
-            if (cursor.getCount() > 0) {
-                exist = true;
-            }
-            cursor.close();
+                null)) {
+            return cursor != null && cursor.getCount() > 0;
         }
-        return exist;
     }
 
     /**
@@ -216,17 +201,11 @@ public class DataUtils {
      * @return 存在返回 true
      */
     public static boolean existInNoteDatabase(ContentResolver resolver, long noteId) {
-        Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
-                null, null, null, null);
-
-        boolean exist = false;
-        if (cursor != null) {
-            if (cursor.getCount() > 0) {
-                exist = true;
-            }
-            cursor.close();
+        try (Cursor cursor = resolver.query(
+                ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
+                null, null, null, null)) {
+            return cursor != null && cursor.getCount() > 0;
         }
-        return exist;
     }
 
     /**
@@ -237,17 +216,11 @@ public class DataUtils {
      * @return 存在返回 true
      */
     public static boolean existInDataDatabase(ContentResolver resolver, long dataId) {
-        Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_DATA_URI, dataId),
-                null, null, null, null);
-
-        boolean exist = false;
-        if (cursor != null) {
-            if (cursor.getCount() > 0) {
-                exist = true;
-            }
-            cursor.close();
+        try (Cursor cursor = resolver.query(
+                ContentUris.withAppendedId(Notes.CONTENT_DATA_URI, dataId),
+                null, null, null, null)) {
+            return cursor != null && cursor.getCount() > 0;
         }
-        return exist;
     }
 
     /**
@@ -258,19 +231,13 @@ public class DataUtils {
      * @return 已存在同名文件夹返回 true
      */
     public static boolean checkVisibleFolderName(ContentResolver resolver, String name) {
-        Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI, null,
+        try (Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI, null,
                 NoteColumns.TYPE + "=" + Notes.TYPE_FOLDER +
                 " AND " + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER +
                 " AND " + NoteColumns.SNIPPET + "=?",
-                new String[] { name }, null);
-        boolean exist = false;
-        if(cursor != null) {
-            if(cursor.getCount() > 0) {
-                exist = true;
-            }
-            cursor.close();
+                new String[] { name }, null)) {
+            return cursor != null && cursor.getCount() > 0;
         }
-        return exist;
     }
 
     /**
@@ -281,28 +248,21 @@ public class DataUtils {
      * @return 小部件属性集合；无数据时返回 null
      */
     public static HashSet<AppWidgetAttribute> getFolderNoteWidget(ContentResolver resolver, long folderId) {
-        Cursor c = resolver.query(Notes.CONTENT_NOTE_URI,
+        HashSet<AppWidgetAttribute> set = null;
+        try (Cursor c = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String[] { NoteColumns.WIDGET_ID, NoteColumns.WIDGET_TYPE },
                 NoteColumns.PARENT_ID + "=?",
                 new String[] { String.valueOf(folderId) },
-                null);
-
-        HashSet<AppWidgetAttribute> set = null;
-        if (c != null) {
-            if (c.moveToFirst()) {
+                null)) {
+            if (c != null && c.moveToFirst()) {
                 set = new HashSet<AppWidgetAttribute>();
                 do {
-                    try {
-                        AppWidgetAttribute widget = new AppWidgetAttribute();
-                        widget.widgetId = c.getInt(0);
-                        widget.widgetType = c.getInt(1);
-                        set.add(widget);
-                    } catch (IndexOutOfBoundsException e) {
-                        Log.e(TAG, e.toString());
-                    }
+                    AppWidgetAttribute widget = new AppWidgetAttribute();
+                    widget.widgetId = c.getInt(0);
+                    widget.widgetType = c.getInt(1);
+                    set.add(widget);
                 } while (c.moveToNext());
             }
-            c.close();
         }
         return set;
     }
@@ -315,26 +275,21 @@ public class DataUtils {
      * @return 电话号码；不存在时返回空串
      */
     public static String getCallNumberByNoteId(ContentResolver resolver, long noteId) {
-        Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
+        try (Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
                 new String [] { CallNote.PHONE_NUMBER },
                 CallNote.NOTE_ID + "=? AND " + CallNote.MIME_TYPE + "=?",
                 new String [] { String.valueOf(noteId), CallNote.CONTENT_ITEM_TYPE },
-                null);
-
-        if (cursor != null && cursor.moveToFirst()) {
-            try {
+                null)) {
+            if (cursor != null && cursor.moveToFirst()) {
                 return cursor.getString(0);
-            } catch (IndexOutOfBoundsException e) {
-                Log.e(TAG, "Get call number fails " + e.toString());
-            } finally {
-                cursor.close();
             }
         }
         return "";
     }
 
     /**
-     * 根据电话号码和通话时间查询对应的通话记录便签 ID。
+     * 根据电话号码和通话时间查询对应的通话记录便签 ID。回收站中的便签不算，
+     * 避免打开并编辑一条用户已经删除的便签。
      *
      * @param resolver    内容解析器
      * @param phoneNumber 电话号码
@@ -343,22 +298,18 @@ public class DataUtils {
      */
     public static long getNoteIdByPhoneNumberAndCallDate(ContentResolver resolver, String phoneNumber, long callDate) {
         // 使用 SQLite 的 PHONE_NUMBERS_EQUAL 函数做号码等价比较（忽略格式差异）。
-        Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
+        try (Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
                 new String [] { CallNote.NOTE_ID },
                 CallNote.CALL_DATE + "=? AND " + CallNote.MIME_TYPE + "=? AND PHONE_NUMBERS_EQUAL("
                 + CallNote.PHONE_NUMBER + ",?)",
                 new String [] { String.valueOf(callDate), CallNote.CONTENT_ITEM_TYPE, phoneNumber },
-                null);
-
-        if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                try {
-                    return cursor.getLong(0);
-                } catch (IndexOutOfBoundsException e) {
-                    Log.e(TAG, "Get call note id fails " + e.toString());
+                null)) {
+            while (cursor != null && cursor.moveToNext()) {
+                long noteId = cursor.getLong(0);
+                if (visibleInNoteDatabase(resolver, noteId, Notes.TYPE_NOTE)) {
+                    return noteId;
                 }
             }
-            cursor.close();
         }
         return 0;
     }
@@ -372,19 +323,14 @@ public class DataUtils {
      * @throws IllegalArgumentException 当游标为 null（便签不存在）时抛出
      */
     public static String getSnippetById(ContentResolver resolver, long noteId) {
-        Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
+        try (Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String [] { NoteColumns.SNIPPET },
                 NoteColumns.ID + "=?",
                 new String [] { String.valueOf(noteId)},
-                null);
-
-        if (cursor != null) {
-            String snippet = "";
-            if (cursor.moveToFirst()) {
-                snippet = cursor.getString(0);
+                null)) {
+            if (cursor != null) {
+                return cursor.moveToFirst() ? cursor.getString(0) : "";
             }
-            cursor.close();
-            return snippet;
         }
         throw new IllegalArgumentException("Note is not found with id: " + noteId);
     }

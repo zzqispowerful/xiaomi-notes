@@ -68,9 +68,9 @@
     <string name="menu_move_parent_folder">上一級文件夾</string>
     <string name="info_note_enter_desktop">已添加到桌面</string>
     <string name="alert_title_delete">刪除</string>
-    <string name="alert_message_delete_notes">确认要刪除所選的 %d 條便籤嗎?</string>
-    <string name="alert_message_delete_note">确认要删除該條便籤嗎?</string>
-    <string name="alert_message_delete_folder">確認刪除檔夾及所包含的便簽嗎？</string>
+    <string name="alert_message_delete_notes">所選的 %d 條便籤將移入回收站，確認刪除嗎？</string>
+    <string name="alert_message_delete_note">該條便籤將移入回收站，確認刪除嗎？</string>
+    <string name="alert_message_delete_folder">確認刪除該文件夾嗎？其中的便籤將移入回收站。</string>
     <string name="error_sdcard_unmounted">SD卡被佔用，不能操作</string>
     <string name="error_sdcard_export">導出TXT時發生錯誤，請檢查SD卡</string>
     <string name="error_note_not_exist">要查看的便籤不存在</string>
@@ -78,7 +78,7 @@
     <string name="error_note_empty_for_send_to_desktop">不能將空便籤發送到桌面</string>
     <string name="success_sdcard_export">導出成功</string>
     <string name="failed_sdcard_export">導出失敗</string>
-    <string name="format_exported_file_location">已將文本文件(%1$s)導出至SD(%2$s)目錄</string>
+    <string name="format_exported_file_location">已將文本文件導出到：\n%2$s/%1$s</string>
     <!-- Sync -->
     <string name="ticker_syncing">同步便簽...</string>
     <string name="ticker_success">同步成功</string>
@@ -157,5 +157,17 @@
     <string name="ai_error_http">請求失敗（HTTP %1$d）：%2$s</string>
     <string name="ai_error_bad_response">服務返回的內容無法解析或爲空</string>
     <string name="ai_error_invalid_key">API Key 含有非法字符</string>
+
+    <!-- Trash -->
+    <string name="menu_trash">回收站</string>
+    <string name="trash_title">回收站</string>
+    <string name="trash_empty">回收站是空的</string>
+    <string name="trash_empty_button">清空回收站</string>
+    <string name="trash_restore">恢復</string>
+    <string name="trash_delete_forever">徹底刪除</string>
+    <string name="trash_confirm_delete">徹底刪除後無法找回，確認刪除這條便籤嗎？</string>
+    <string name="trash_confirm_empty">回收站中的全部內容將被徹底刪除且無法找回，確認清空嗎？</string>
+    <string name="trash_no_text">（無文字內容）</string>
+    <string name="trash_operation_failed">操作失敗</string>
 
 </resources>

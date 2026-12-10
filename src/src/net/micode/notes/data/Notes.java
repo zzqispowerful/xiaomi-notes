@@ -208,7 +208,7 @@ public class Notes {
         /**
          * Original parent id before moving into temporary folder
          * <P> Type : INTEGER </P>
-         * 移入临时文件夹之前的原父文件夹 ID，便于移动操作回退。
+         * 移走之前的原父文件夹 ID；删除时记录它，从回收站恢复时据此放回原处。
          */
         public static final String ORIGIN_PARENT_ID = "origin_parent_id";
 
