@@ -20,6 +20,7 @@ import java.text.DateFormatSymbols;
 import java.util.Calendar;
 
 import net.micode.notes.R;
+import net.micode.notes.tool.HourConverter;
 
 
 import android.content.Context;
@@ -139,7 +140,7 @@ public class DateTimePicker extends FrameLayout {
     /**
      * 小时滚轮的值变化监听。
      * <p>
-     * 处理两类边界：
+     * 处理两类边界（换算规则见 {@link HourConverter}）：
      * <ul>
      *   <li>12 小时制：11↔12 点跨越上下午边界时，需要翻转 AM/PM，
      *       并在方向上相应地把日期加一天或减一天；</li>
@@ -149,49 +150,20 @@ public class DateTimePicker extends FrameLayout {
     private NumberPicker.OnValueChangeListener mOnHourChangedListener = new NumberPicker.OnValueChangeListener() {
         @Override
         public void onValueChange(NumberPicker picker, int oldVal, int newVal) {
-            boolean isDateChanged = false;
-            Calendar cal = Calendar.getInstance();
-            if (!mIs24HourView) {
-                // PM 下从 11 点拨到 12 点：实际进入次日 0 点，日期 +1
-                if (!mIsAm && oldVal == HOURS_IN_HALF_DAY - 1 && newVal == HOURS_IN_HALF_DAY) {
-                    cal.setTimeInMillis(mDate.getTimeInMillis());
-                    cal.add(Calendar.DAY_OF_YEAR, 1);
-                    isDateChanged = true;
-                // AM 下从 12 点拨到 11 点：实际回到前一日 23 点，日期 -1
-                } else if (mIsAm && oldVal == HOURS_IN_HALF_DAY && newVal == HOURS_IN_HALF_DAY - 1) {
-                    cal.setTimeInMillis(mDate.getTimeInMillis());
-                    cal.add(Calendar.DAY_OF_YEAR, -1);
-                    isDateChanged = true;
-                }
-                // 11↔12 之间切换时同时翻转上午/下午标志并刷新滚轮显示
-                if (oldVal == HOURS_IN_HALF_DAY - 1 && newVal == HOURS_IN_HALF_DAY ||
-                        oldVal == HOURS_IN_HALF_DAY && newVal == HOURS_IN_HALF_DAY - 1) {
-                    mIsAm = !mIsAm;
-                    updateAmPmControl();
-                }
-            } else {
-                // 24 小时制：23 → 0 表示跨到次日
-                if (oldVal == HOURS_IN_ALL_DAY - 1 && newVal == 0) {
-                    cal.setTimeInMillis(mDate.getTimeInMillis());
-                    cal.add(Calendar.DAY_OF_YEAR, 1);
-                    isDateChanged = true;
-                // 0 → 23 表示退到前一日
-                } else if (oldVal == 0 && newVal == HOURS_IN_ALL_DAY - 1) {
-                    cal.setTimeInMillis(mDate.getTimeInMillis());
-                    cal.add(Calendar.DAY_OF_YEAR, -1);
-                    isDateChanged = true;
-                }
+            // 跨天要按翻转前的上午/下午判断，所以必须先算
+            int dayOffset = HourConverter.dayOffset(oldVal, newVal, mIs24HourView, mIsAm);
+            if (!mIs24HourView && HourConverter.isHalfDayBoundary(oldVal, newVal)) {
+                mIsAm = !mIsAm;
+                updateAmPmControl();
             }
-            // 滚轮显示值取模 12 得到 12 小时制的小时，再加 12（若为下午）还原成 24 小时制
-            int newHour = mHourSpinner.getValue() % HOURS_IN_HALF_DAY + (mIsAm ? 0 : HOURS_IN_HALF_DAY);
-            mDate.set(Calendar.HOUR_OF_DAY, newHour);
+            mDate.set(Calendar.HOUR_OF_DAY,
+                    HourConverter.toHourOfDay(newVal, mIs24HourView, mIsAm));
+            if (dayOffset != 0) {
+                // 用 add 整体进退一天；逐个写年、月、日在月末会算错（1 月 31 日会跳到 3 月）
+                mDate.add(Calendar.DAY_OF_YEAR, dayOffset);
+                updateDateControl();
+            }
             onDateTimeChanged();
-            if (isDateChanged) {
-                // 跨天后同步 Calendar 的日期字段（同时会触发日期滚轮刷新）
-                setCurrentYear(cal.get(Calendar.YEAR));
-                setCurrentMonth(cal.get(Calendar.MONTH));
-                setCurrentDay(cal.get(Calendar.DAY_OF_MONTH));
-            }
         }
     };
 
@@ -302,7 +274,7 @@ public class DateTimePicker extends FrameLayout {
         // 初始化期间置位，抑制 setCurrentXxx 系列在构造过程中对外发回调
         mInitialising = true;
         // 先按当前时刻推断上午/下午，作为后续 12 小时制换算的基准
-        mIsAm = getCurrentHourOfDay() >= HOURS_IN_HALF_DAY;
+        mIsAm = getCurrentHourOfDay() < HOURS_IN_HALF_DAY;
         inflate(context, R.layout.datetime_picker, this);
 
         mDateSpinner = (NumberPicker) findViewById(R.id.date);

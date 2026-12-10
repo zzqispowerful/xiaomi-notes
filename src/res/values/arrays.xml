@@ -28,4 +28,11 @@
         <item>Messaging</item>
         <item>Email</item>
     </string-array>
+
+    <!-- 排序方式单选框的选项，顺序必须与 tool/NoteSortOrder 的枚举顺序一致；文字在各语言的 strings.xml -->
+    <string-array name="note_sort_order_entries">
+        <item>@string/sort_by_modified</item>
+        <item>@string/sort_by_created</item>
+        <item>@string/sort_by_content</item>
+    </string-array>
 </resources>

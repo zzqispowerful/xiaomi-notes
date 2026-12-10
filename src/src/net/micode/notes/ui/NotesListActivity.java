@@ -38,7 +38,6 @@ import android.util.Log;
 import android.view.ActionMode;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
-import android.view.Display;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -49,6 +48,7 @@ import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.View.OnCreateContextMenuListener;
 import android.view.View.OnTouchListener;
+import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.AdapterView.OnItemClickListener;
@@ -67,6 +67,7 @@ import net.micode.notes.gtask.remote.GTaskSyncService;
 import net.micode.notes.model.WorkingNote;
 import net.micode.notes.tool.BackupUtils;
 import net.micode.notes.tool.DataUtils;
+import net.micode.notes.tool.NoteSortOrder;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.tool.TrashManager;
 import net.micode.notes.ui.NotesListAdapter.AppWidgetAttribute;
@@ -89,7 +90,8 @@ import java.util.HashSet;
  *   <li>新建便签、打开便签进入编辑界面；</li>
  *   <li>长按便签进入多选模式，批量删除（移入回收站）或移动；</li>
  *   <li>新建、重命名、删除文件夹；</li>
- *   <li>从选项菜单发起 Google Task 同步、导出文本、搜索、打开回收站和设置。</li>
+ *   <li>从选项菜单（右上角「⋮」或实体菜单键）切换排序方式、发起 Google Task 同步、导出文本、
+ *       搜索、打开回收站和设置。</li>
  * </ul>
  * 主要协作类：
  * <ul>
@@ -99,6 +101,7 @@ import java.util.HashSet;
  *   <li>{@link DataUtils}：批量移动等数据库操作；{@link BackupUtils}：导出文本；</li>
  *   <li>{@link TrashManager}：删除时移入回收站；{@link TrashActivity}：回收站界面；</li>
  *   <li>{@link GTaskSyncService}：后台同步服务；</li>
+ *   <li>{@link OverflowMenu}：「⋮」按钮；{@link NoteSortOrder}：列表排序方式；</li>
  *   <li>{@link NoteWidgetProvider_2x} / {@link NoteWidgetProvider_4x}：便签被删除后需要刷新的
  *       桌面小部件。</li>
  * </ul>
@@ -122,6 +125,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /** SharedPreferences 键：是否已经写入过首次使用的介绍便签 */
     private static final String PREFERENCE_ADD_INTRODUCTION = "net.micode.notes.introduction";
+
+    /** SharedPreferences 键：用户选择的便签排序方式 */
+    private static final String PREFERENCE_SORT_ORDER = "pref_note_sort_order";
 
     /**
      * 列表当前所处的浏览位置，决定返回键行为、选项菜单内容和条目点击处理。
@@ -158,6 +164,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /** 转发给列表的事件所使用的 Y 坐标，随手指移动累加 */
     private int mDispatchY;
+
+    /** 顶部的「⋮」菜单按钮 */
+    private View mOverflowButton;
 
     /** 进入文件夹后显示文件夹名称的标题栏 */
     private TextView mTitleBar;
@@ -209,6 +218,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         super.onCreate(savedInstanceState);
         setContentView(R.layout.note_list);
         initResources();
+        // 启动时就建好提醒通知渠道，Android 13+ 会借此在前台向用户请求通知权限
+        AlarmNotification.createChannel(this);
 
         /**
          * Insert an introduction when user firstly use this application
@@ -319,6 +330,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         mDispatchY = 0;
         mOriginY = 0;
         mTitleBar = (TextView) findViewById(R.id.tv_title_bar);
+        mOverflowButton = findViewById(R.id.btn_overflow);
+        OverflowMenu.attach(this, mOverflowButton);
         mState = ListEditState.NOTE_LIST;
         mModeCallBack = new ModeCallback();
     }
@@ -337,6 +350,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         private ActionMode mActionMode;
         /** 「移动」菜单项 */
         private MenuItem mMoveMenu;
+        /** 多选期间插到列表顶部一行里的「已选 N 项」栏 */
+        private View mSelectionBar;
 
         /**
          * 进入多选模式时构建菜单和自定义顶栏，并切换列表到可勾选状态。
@@ -362,13 +377,26 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mNotesListAdapter.setChoiceMode(true);
             mNotesListView.setLongClickable(false);
             mAddNewNote.setVisibility(View.GONE);
+            showSelectionBar();
+            return true;
+        }
 
-            // 用带下拉按钮的自定义视图替换 ActionMode 默认标题区
-            View customView = LayoutInflater.from(NotesListActivity.this).inflate(
-                    R.layout.note_list_dropdown_menu, null);
-            mode.setCustomView(customView);
+        /**
+         * 在列表顶部一行里用「已选 N 项」下拉按钮替换「⋮」。
+         * <p>
+         * 主题把 ActionBar 整个设为不可见，ActionMode 自带的顶栏随之不显示，
+         * 放在顶栏里的「全选」会点不到，所以改放到页面自己的布局里。
+         */
+        private void showSelectionBar() {
+            mOverflowButton.setVisibility(View.GONE);
+            ViewGroup header = (ViewGroup) findViewById(R.id.list_header);
+            mSelectionBar = getLayoutInflater().inflate(R.layout.note_list_dropdown_menu,
+                    header, false);
+            // 高度与「⋮」一致，避免列表在长按瞬间上下跳动
+            header.addView(mSelectionBar, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    getResources().getDimensionPixelSize(R.dimen.overflow_button_size));
             mDropDownMenu = new DropdownMenu(NotesListActivity.this,
-                    (Button) customView.findViewById(R.id.selection_menu),
+                    (Button) mSelectionBar.findViewById(R.id.selection_menu),
                     R.menu.note_list_dropdown);
             mDropDownMenu.setOnDropdownMenuItemClickListener(new PopupMenu.OnMenuItemClickListener(){
                 /**
@@ -384,7 +412,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 }
 
             });
-            return true;
         }
 
         /**
@@ -432,7 +459,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         }
 
         /**
-         * 退出多选模式时清空选中记录，恢复长按和「新建便签」按钮。
+         * 退出多选模式时清空选中记录，恢复长按、「新建便签」和「⋮」按钮。
          *
          * @param mode 即将销毁的 ActionMode
          */
@@ -440,6 +467,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mNotesListAdapter.setChoiceMode(false);
             mNotesListView.setLongClickable(true);
             mAddNewNote.setVisibility(View.VISIBLE);
+            ((ViewGroup) findViewById(R.id.list_header)).removeView(mSelectionBar);
+            mOverflowButton.setVisibility(View.VISIBLE);
         }
 
         /**
@@ -530,19 +559,10 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         public boolean onTouch(View v, MotionEvent event) {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_DOWN: {
-                    // 假定按钮贴在屏幕底部：start 是按钮顶边的纵坐标，eventY 是触摸点的纵坐标
-                    Display display = getWindowManager().getDefaultDisplay();
-                    int screenHeight = display.getHeight();
-                    int newNoteViewHeight = mAddNewNote.getHeight();
-                    int start = screenHeight - newNoteViewHeight;
+                    // 换算到列表坐标系：start 是按钮顶边的纵坐标，eventY 是触摸点的纵坐标。
+                    // 列表上方有一行标题栏，所以要减去列表自身的顶边位置
+                    int start = mAddNewNote.getTop() - mNotesListView.getTop();
                     int eventY = start + (int) event.getY();
-                    /**
-                     * Minus TitleBar's height
-                     */
-                    if (mState == ListEditState.SUB_FOLDER) {
-                        eventY -= mTitleBar.getHeight();
-                        start -= mTitleBar.getHeight();
-                    }
                     /**
                      * HACKME:When click the transparent part of "New Note" button, dispatch
                      * the event to the list view behind this button. The transparent part of
@@ -601,11 +621,40 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         // 根目录需要额外带上通话记录文件夹，所以查询条件与普通文件夹不同
         String selection = (mCurrentFolderId == Notes.ID_ROOT_FOLDER) ? ROOT_FOLDER_SELECTION
                 : NORMAL_SELECTION;
-        // 按类型降序（系统文件夹、用户文件夹、便签依次排列），同类型内最近修改的在前
+        // 按类型降序（系统文件夹、用户文件夹、便签依次排列），同类型内按用户选择的方式排序
         mBackgroundQueryHandler.startQuery(FOLDER_NOTE_LIST_QUERY_TOKEN, null,
                 Notes.CONTENT_NOTE_URI, NoteItemData.PROJECTION, selection, new String[] {
                     String.valueOf(mCurrentFolderId)
-                }, NoteColumns.TYPE + " DESC," + NoteColumns.MODIFIED_DATE + " DESC");
+                }, getSortOrder().getOrderBy());
+    }
+
+    /**
+     * 读取用户选择的排序方式。
+     *
+     * @return 偏好设置中的排序方式，没有设置过时为按修改时间
+     */
+    private NoteSortOrder getSortOrder() {
+        return NoteSortOrder.fromStoredValue(PreferenceManager.getDefaultSharedPreferences(this)
+                .getString(PREFERENCE_SORT_ORDER, null));
+    }
+
+    /**
+     * 弹出排序方式单选框，选中后保存并立即刷新列表。
+     */
+    private void showSortOrderDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.menu_sort)
+                .setSingleChoiceItems(R.array.note_sort_order_entries, getSortOrder().ordinal(),
+                        (dialog, which) -> {
+                            PreferenceManager.getDefaultSharedPreferences(this).edit()
+                                    .putString(PREFERENCE_SORT_ORDER,
+                                            NoteSortOrder.values()[which].getStoredValue())
+                                    .apply();
+                            startAsyncNotesListQuery();
+                            dialog.dismiss();
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /**
@@ -798,6 +847,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mTitleBar.setText(data.getSnippet());
         }
         mTitleBar.setVisibility(View.VISIBLE);
+        // 实体菜单键用的是系统缓存的菜单，浏览位置变了要让它重建
+        invalidateOptionsMenu();
     }
 
     /**
@@ -838,7 +889,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     /**
      * 弹出输入文件夹名称的对话框，用于新建或重命名文件夹。
      * <p>
-     * 名称为空时「确定」按钮不可用；与现有文件夹重名时给出提示且对话框保持打开。
+     * 名称先去掉首尾空白。为空时「确定」按钮不可用；与其他文件夹重名时给出提示且对话框保持打开；
+     * 重命名但名称没变时直接关闭。
      *
      * @param create true 表示新建；false 表示重命名最近长按的文件夹 {@link #mFocusNoteDataItem}
      */
@@ -886,38 +938,24 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
              */
             public void onClick(View v) {
                 hideSoftInput(etName);
-                String name = etName.getText().toString();
+                String name = etName.getText().toString().trim();
+                // 重命名时名称没变：不能拿去查重，否则会和自己撞名
+                if (!create && name.equals(mFocusNoteDataItem.getSnippet())) {
+                    dialog.dismiss();
+                    return;
+                }
                 if (DataUtils.checkVisibleFolderName(mContentResolver, name)) {
                     Toast.makeText(NotesListActivity.this, getString(R.string.folder_exist, name),
                             Toast.LENGTH_LONG).show();
                     etName.setSelection(0, etName.length());
                     return;
                 }
-                // 重命名走 update 并标记本地已修改（供同步识别）；新建走 insert
-                if (!create) {
-                    if (!TextUtils.isEmpty(name)) {
-                        ContentValues values = new ContentValues();
-                        values.put(NoteColumns.SNIPPET, name);
-                        values.put(NoteColumns.TYPE, Notes.TYPE_FOLDER);
-                        values.put(NoteColumns.LOCAL_MODIFIED, 1);
-                        mContentResolver.update(Notes.CONTENT_NOTE_URI, values, NoteColumns.ID
-                                + "=?", new String[] {
-                            String.valueOf(mFocusNoteDataItem.getId())
-                        });
-                    }
-                } else if (!TextUtils.isEmpty(name)) {
-                    ContentValues values = new ContentValues();
-                    values.put(NoteColumns.SNIPPET, name);
-                    values.put(NoteColumns.TYPE, Notes.TYPE_FOLDER);
-                    mContentResolver.insert(Notes.CONTENT_NOTE_URI, values);
-                }
+                saveFolderName(create, name);
                 dialog.dismiss();
             }
         });
 
-        if (TextUtils.isEmpty(etName.getText())) {
-            positive.setEnabled(false);
-        }
+        positive.setEnabled(!isBlank(etName.getText()));
         /**
          * When the name edit text is null, disable the positive button
          */
@@ -944,11 +982,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
              * @param count  新增的字符数
              */
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (TextUtils.isEmpty(etName.getText())) {
-                    positive.setEnabled(false);
-                } else {
-                    positive.setEnabled(true);
-                }
+                positive.setEnabled(!isBlank(etName.getText()));
             }
 
             /**
@@ -964,6 +998,37 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     }
 
     /**
+     * @param text 输入框内容
+     * @return 去掉首尾空白后什么都不剩返回 true
+     */
+    private static boolean isBlank(CharSequence text) {
+        return text.toString().trim().isEmpty();
+    }
+
+    /**
+     * 把通过校验的文件夹名称写入数据库。
+     *
+     * @param create true 新建文件夹；false 重命名最近长按的文件夹
+     * @param name   已去掉首尾空白的非空名称
+     */
+    private void saveFolderName(boolean create, String name) {
+        if (TextUtils.isEmpty(name)) {
+            return;
+        }
+        ContentValues values = new ContentValues();
+        values.put(NoteColumns.SNIPPET, name);
+        values.put(NoteColumns.TYPE, Notes.TYPE_FOLDER);
+        // 重命名走 update 并标记本地已修改（供同步识别）；新建走 insert
+        if (create) {
+            mContentResolver.insert(Notes.CONTENT_NOTE_URI, values);
+        } else {
+            values.put(NoteColumns.LOCAL_MODIFIED, 1);
+            mContentResolver.update(Notes.CONTENT_NOTE_URI, values, NoteColumns.ID + "=?",
+                    new String[] { String.valueOf(mFocusNoteDataItem.getId()) });
+        }
+    }
+
+    /**
      * 返回键处理：在文件夹内部时返回根目录，已在根目录时执行系统默认行为。
      */
     @Override
@@ -974,6 +1039,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 mState = ListEditState.NOTE_LIST;
                 startAsyncNotesListQuery();
                 mTitleBar.setVisibility(View.GONE);
+                invalidateOptionsMenu();
                 break;
             case CALL_RECORD_FOLDER:
                 mCurrentFolderId = Notes.ID_ROOT_FOLDER;
@@ -982,6 +1048,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 mAddNewNote.setVisibility(View.VISIBLE);
                 mTitleBar.setVisibility(View.GONE);
                 startAsyncNotesListQuery();
+                invalidateOptionsMenu();
                 break;
             case NOTE_LIST:
                 super.onBackPressed();
@@ -1096,7 +1163,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     }
 
     /**
-     * 按当前浏览位置重新构建选项菜单。
+     * 按当前浏览位置重新构建选项菜单。实体菜单键和「⋮」按钮（{@link OverflowMenu}）都用它。
      *
      * @param menu 选项菜单
      * @return 恒为 true，表示显示菜单
@@ -1129,6 +1196,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
+            case R.id.menu_sort:
+                showSortOrderDialog();
+                break;
             case R.id.menu_new_folder: {
                 showCreateOrModifyFolderDialog(true);
                 break;
@@ -1340,13 +1410,13 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     }
 
     /**
-     * 列表项长按：长按便签进入多选模式，长按用户文件夹准备上下文菜单。
+     * 列表项长按：长按便签进入多选模式，长按用户文件夹弹出上下文菜单。
      *
      * @param parent   列表控件
      * @param view     被长按的条目视图
      * @param position 在列表中的位置
      * @param id       条目 ID
-     * @return 恒为 false，让系统继续默认的长按处理（文件夹的上下文菜单正是靠这一步弹出）
+     * @return 文件夹菜单已在这里弹出时返回 true；其他情况返回 false，让系统继续默认的长按处理
      */
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
         if (view instanceof NotesListItem) {
@@ -1359,8 +1429,15 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 } else {
                     Log.e(TAG, "startActionMode fails");
                 }
+                // 必须消费长按事件，否则松手时还会派发一次点击，把刚勾上的条目又取消掉
+                return true;
             } else if (mFocusNoteDataItem.getType() == Notes.TYPE_FOLDER) {
                 mNotesListView.setOnCreateContextMenuListener(mFolderOnCreateContextMenuListener);
+                mNotesListView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                // 系统默认的长按菜单是贴着手指的小浮窗，靠近顶端的文件夹会被挤得看不到菜单项；
+                // 不带坐标调用则显示居中的对话框式菜单
+                mNotesListView.showContextMenu();
+                return true;
             }
         }
         return false;

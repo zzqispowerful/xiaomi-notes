@@ -17,12 +17,9 @@
 package net.micode.notes.ui;
 
 import android.app.Activity;
-import android.app.AlarmManager;
 import android.app.AlertDialog;
-import android.app.PendingIntent;
 import android.app.SearchManager;
 import android.appwidget.AppWidgetManager;
-import android.content.ContentUris;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -30,9 +27,11 @@ import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
+import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.text.format.DateUtils;
 import android.text.style.BackgroundColorSpan;
 import android.util.Log;
@@ -61,6 +60,7 @@ import net.micode.notes.model.WorkingNote.NoteSettingChangedListener;
 import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.tool.ResourceParser.TextAppearanceResources;
+import net.micode.notes.tool.TextStats;
 import net.micode.notes.tool.TrashManager;
 import net.micode.notes.ui.DateTimePickerDialog.OnDateTimeSetListener;
 import net.micode.notes.ui.NoteEditText.OnTextViewChangeListener;
@@ -79,15 +79,15 @@ import java.util.regex.Pattern;
  *
  * 职责：依据启动 Intent 的 action（ACTION_VIEW 打开已有笔记 / ACTION_INSERT_OR_EDIT 新建笔记）
  * 初始化 WorkingNote；渲染正文、背景色、字体大小、提醒时间与清单（check list）模式；处理分享、
- * 发送到桌面、删除、设置闹钟提醒、AI 助手等菜单操作；在生命周期回调（onPause / onSaveInstanceState /
+ * 发送到桌面、删除、设置闹钟提醒、AI 助手等菜单操作（右上角「⋮」或实体菜单键）；实时显示字数；在生命周期回调（onPause / onSaveInstanceState /
  * onBackPressed）里把编辑内容保存回数据库，并按需刷新桌面小部件。
  *
  * 主要协作类：WorkingNote（内存中的笔记模型，通过 NoteSettingChangedListener 回调本页刷新界面）、
  * DataUtils（数据库增删改查）、TrashManager（删除时移入回收站）、
  * ResourceParser / TextAppearanceResources（背景与字体资源映射）、
  * DateTimePickerDialog 与 NoteEditText（提醒时间选择、清单输入控件）、NotesListActivity（列表页，
- * 本页以 setResult(RESULT_OK) 通知其刷新）、AlarmReceiver 与 NoteWidgetProvider_2x / _4x
- * （提醒广播与桌面小部件）。在整个应用中位于 UI 层，与 NotesListActivity 共同构成主界面。
+ * 本页以 setResult(RESULT_OK) 通知其刷新）、AlarmScheduler 与 NoteWidgetProvider_2x / _4x
+ * （提醒闹钟与桌面小部件）、OverflowMenu 与 TextStats（菜单按钮与字数统计）。在整个应用中位于 UI 层，与 NotesListActivity 共同构成主界面。
  */
 public class NoteEditActivity extends Activity implements OnClickListener,
         NoteSettingChangedListener, OnTextViewChangeListener {
@@ -98,6 +98,9 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     private class HeadViewHolder {
         // 显示笔记最后修改时间的文本
         public TextView tvModified;
+
+        // 显示字数的文本
+        public TextView tvWordCount;
 
         // 提醒（闹钟）图标
         public ImageView ivAlertIcon;
@@ -192,8 +195,26 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     // 从搜索结果进入时带过来的搜索词，用于在正文中高亮命中的关键字
     private String mUserQuery;
-    // 由 mUserQuery 编译出的正则，配合 Matcher 给正文加背景高亮
+    // 由 mUserQuery 转义后编译出的正则，配合 Matcher 给正文加背景高亮
     private Pattern mPattern;
+
+    // 挂在正文框和每个清单行上，任一处内容变化都重新统计字数
+    private final TextWatcher mWordCountWatcher = new TextWatcher() {
+        @Override
+        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            // 只关心变化后的结果
+        }
+
+        @Override
+        public void onTextChanged(CharSequence s, int start, int before, int count) {
+            // 只关心变化后的结果
+        }
+
+        @Override
+        public void afterTextChanged(Editable s) {
+            updateWordCount();
+        }
+    };
 
     // AI 助手控制器，通过下面的 NoteBody 实现读写正文
     private final AiAssistant mAiAssistant = new AiAssistant(this, new AiAssistant.NoteBody() {
@@ -279,7 +300,9 @@ public class NoteEditActivity extends Activity implements OnClickListener,
              */
             if (intent.hasExtra(SearchManager.EXTRA_DATA_KEY)) {
                 noteId = Long.parseLong(intent.getStringExtra(SearchManager.EXTRA_DATA_KEY));
-                mUserQuery = intent.getStringExtra(SearchManager.USER_QUERY);
+                // 系统搜索框放进来的是 CharSequence，用 getStringExtra 取会得到 null，高亮就丢了
+                CharSequence query = intent.getCharSequenceExtra(SearchManager.USER_QUERY);
+                mUserQuery = query == null ? "" : query.toString();
             }
 
             if (!DataUtils.visibleInNoteDatabase(getContentResolver(), noteId, Notes.TYPE_NOTE)) {
@@ -417,6 +440,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         // 即将换成另一条笔记，进行中的 AI 请求结果不能写到新笔记上
         mAiAssistant.dismiss();
         initActivityState(intent);
+        invalidateOptionsMenu();
     }
 
     /**
@@ -517,6 +541,29 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             mFontSizeId = ResourceParser.BG_DEFAULT_FONT_SIZE;
         }
         mEditTextList = (LinearLayout) findViewById(R.id.note_edit_list);
+        OverflowMenu.attach(this, findViewById(R.id.btn_overflow));
+        mNoteHeaderHolder.tvWordCount = (TextView) findViewById(R.id.tv_word_count);
+        // 放在最后：回调会用到上面取得的控件
+        mNoteEditor.addTextChangedListener(mWordCountWatcher);
+    }
+
+    /**
+     * 按屏幕上正在显示的内容刷新头部字数：清单模式累加所有条目，否则统计正文框。
+     * 以控件可见性判断模式，是因为模式切换回调执行时 WorkingNote 里还是旧模式。
+     */
+    private void updateWordCount() {
+        int count = 0;
+        if (mEditTextList.getVisibility() == View.VISIBLE) {
+            for (int i = 0; i < mEditTextList.getChildCount(); i++) {
+                EditText edit = (EditText) mEditTextList.getChildAt(i)
+                        .findViewById(R.id.et_edit_text);
+                count += TextStats.countWords(edit.getText());
+            }
+        } else {
+            count = TextStats.countWords(mNoteEditor.getText());
+        }
+        mNoteHeaderHolder.tvWordCount.setText(
+                getResources().getQuantityString(R.plurals.word_count, count, count));
     }
 
     /**
@@ -573,7 +620,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         if (id == R.id.btn_set_bg_color) {
             mNoteBgColorSelector.setVisibility(View.VISIBLE);
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
-                    -                    View.VISIBLE);
+                    View.VISIBLE);
         } else if (sBgSelectorBtnsMap.containsKey(id)) {
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
                     View.GONE);
@@ -634,7 +681,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     /**
-     * 生命周期：每次弹出选项菜单前按当前笔记状态重建菜单。来电记录笔记用专用菜单；
+     * 生命周期：每次弹出选项菜单前按当前笔记状态重建菜单（「⋮」按钮也经由本方法）。来电记录笔记用专用菜单；
      * 依据清单模式切换「转为清单 / 转为普通」标题；依据是否已有提醒决定显示「设置提醒」还是
      * 「删除提醒」。
      * @param menu 系统传入、待填充的选项菜单
@@ -783,7 +830,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     /**
      * NoteSettingChangedListener 回调：设置 / 取消提醒。先保证笔记已落库拿到 id，
-     * 再以笔记 id 作为 PendingIntent 的 data 注册或取消 AlarmManager 闹钟；空笔记则提示无法设置。
+     * 再经 {@link AlarmScheduler} 按笔记 id 注册或取消闹钟；空笔记则提示无法设置。
      * @param date 提醒的时间戳（毫秒）；取消时无意义
      * @param set  true 表示设置闹钟，false 表示取消
      */
@@ -795,16 +842,14 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         if (!mWorkingNote.existInDatabase()) {
             saveNote();
         }
+        // 实体菜单键用的是系统缓存的菜单，「提醒我 / 删除提醒」要跟着重建
+        invalidateOptionsMenu();
         if (mWorkingNote.getNoteId() > 0) {
-            Intent intent = new Intent(this, AlarmReceiver.class);
-            intent.setData(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, mWorkingNote.getNoteId()));
-            PendingIntent pendingIntent = PendingIntent.getBroadcast(this, 0, intent, 0);
-            AlarmManager alarmManager = ((AlarmManager) getSystemService(ALARM_SERVICE));
             showAlertHeader();
             if(!set) {
-                alarmManager.cancel(pendingIntent);
+                AlarmScheduler.cancel(this, mWorkingNote.getNoteId());
             } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, date, pendingIntent);
+                AlarmScheduler.schedule(this, mWorkingNote.getNoteId(), date);
             }
         } else {
             /**
@@ -854,6 +899,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         edit.append(text);
         edit.requestFocus();
         edit.setSelection(length);
+        updateWordCount();
     }
 
     /**
@@ -879,6 +925,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             ((NoteEditText) mEditTextList.getChildAt(i).findViewById(R.id.et_edit_text))
                     .setIndex(i);
         }
+        // 新行是在设好文字之后才加进容器的，需要在这里补算一次
+        updateWordCount();
     }
 
     /**
@@ -901,10 +949,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
         mNoteEditor.setVisibility(View.GONE);
         mEditTextList.setVisibility(View.VISIBLE);
+        updateWordCount();
     }
 
     /**
-     * 构造带搜索高亮的 Spannable：把 userQuery 当正则在正文中逐次匹配，给每个命中区间加背景色
+     * 构造带搜索高亮的 Spannable：把 userQuery 按字面文字在正文中逐次匹配，给每个命中区间加背景色
      * （SPAN_INCLUSIVE_EXCLUSIVE）。fullText 为 null 时用空串兜底。
      * @param fullText   原始正文，可能为 null
      * @param userQuery  搜索关键字；为空则不加高亮
@@ -913,15 +962,14 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     private Spannable getHighlightQueryResult(String fullText, String userQuery) {
         SpannableString spannable = new SpannableString(fullText == null ? "" : fullText);
         if (!TextUtils.isEmpty(userQuery)) {
-            mPattern = Pattern.compile(userQuery);
-            Matcher m = mPattern.matcher(fullText);
-            int start = 0;
-            while (m.find(start)) {
+            // 搜索词是用户随手输入的文字，必须转义，否则 ( [ * 会让编译抛异常，. 会匹配全文
+            mPattern = Pattern.compile(Pattern.quote(userQuery));
+            Matcher m = mPattern.matcher(spannable);
+            while (m.find()) {
                 spannable.setSpan(
                         new BackgroundColorSpan(this.getResources().getColor(
                                 R.color.user_query_highlight)), m.start(), m.end(),
                         Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
-                start = m.end();
             }
         }
         return spannable;
@@ -962,6 +1010,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         edit.setOnTextViewChangeListener(this);
         edit.setIndex(index);
         edit.setText(getHighlightQueryResult(item, mUserQuery));
+        edit.addTextChangedListener(mWordCountWatcher);
         return view;
     }
 
@@ -989,6 +1038,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
      * @param newMode 切换后的模式（TextNote.MODE_CHECK_LIST 或 0）
      */
     public void onCheckListModeChanged(int oldMode, int newMode) {
+        // 重建缓存的菜单以切换「进入 / 退出清单模式」；重建是延后执行的，那时模式已经更新
+        invalidateOptionsMenu();
         if (newMode == TextNote.MODE_CHECK_LIST) {
             switchToListMode(mNoteEditor.getText().toString());
         } else {
@@ -999,6 +1050,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             mNoteEditor.setText(getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery));
             mEditTextList.setVisibility(View.GONE);
             mNoteEditor.setVisibility(View.VISIBLE);
+            updateWordCount();
         }
     }
 

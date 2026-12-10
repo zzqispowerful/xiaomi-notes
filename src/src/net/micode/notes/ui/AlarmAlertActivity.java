@@ -43,16 +43,16 @@ import java.io.IOException;
 /**
  * 闹钟提醒界面。
  * <p>
- * 当某条便签设置了提醒（闹钟）且时间到达时，系统广播会经由
- * {@link AlarmReceiver} 启动本 Activity：屏幕亮起、循环播放闹钟铃声，
- * 并弹出对话框展示该便签内容的摘要。用户点击「确定」关闭对话框、
+ * 当某条便签设置了提醒（闹钟）且时间到达时，{@link AlarmReceiver} 发出通知，
+ * 经通知的 fullScreenIntent 或用户点击打开本 Activity：屏幕亮起、循环播放闹钟铃声，
+ * 并弹出对话框展示该便签内容的摘要，同时取消对应通知。用户点击「确定」关闭对话框、
  * 点击「进入便签」则跳转到 {@link NoteEditActivity} 查看或编辑原便签。
  * <p>
  * 主要协作类：
  * <ul>
  *   <li>{@link DataUtils}：查询便签摘要、判断便签是否仍然可见/未删除；</li>
  *   <li>{@link Notes}：提供便签类型常量；</li>
- *   <li>{@link AlarmReceiver}：负责在闹钟时间点启动本界面。</li>
+ *   <li>{@link AlarmReceiver}：负责在闹钟时间点发出通知；{@link AlarmNotification}：通知本身。</li>
  * </ul>
  * 在整个应用中的位置：属于 UI 层，是「提醒」功能的展示端，本身不负责
  * 定时逻辑，只负责一次提醒的呈现与音频播放。
@@ -70,12 +70,14 @@ public class AlarmAlertActivity extends Activity implements OnClickListener, OnD
     /** 播放闹钟铃声的播放器；为 null 表示当前没有在播放 */
     MediaPlayer mPlayer;
 
+    /** 当前显示的提醒对话框；切换到另一条便签的提醒时要先关掉它 */
+    private AlertDialog mDialog;
+
     /**
      * 创建界面。
      * <p>
      * 流程：去掉标题栏 → 设置在锁屏上也可显示 → 若屏幕未亮则申请点亮并保持屏幕
-     * → 从 Intent 中解析便签 ID 及摘要 → 若该便签仍存在于数据库中，
-     * 则弹出操作对话框并开始播放铃声，否则直接结束界面。
+     * → 交给 {@link #showAlert()} 展示本次提醒。
      *
      * @param savedInstanceState 系统保存的界面状态；本界面不使用
      */
@@ -96,12 +98,41 @@ public class AlarmAlertActivity extends Activity implements OnClickListener, OnD
                     | WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
                     | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR);
         }
+        showAlert();
+    }
 
+    /**
+     * 本界面是 singleInstance：上一条提醒还开着时点另一条便签的通知会走到这里，
+     * 需要关掉旧提醒再展示新的，否则新提醒会丢失。
+     *
+     * @param intent 新提醒的 Intent
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (mDialog != null) {
+            // 先摘掉监听，避免关闭旧对话框时把整个界面结束掉
+            mDialog.setOnDismissListener(null);
+            mDialog.dismiss();
+            mDialog = null;
+        }
+        stopAlarmSound();
+        showAlert();
+    }
+
+    /**
+     * 从 Intent 中解析便签 ID 及摘要并取消对应通知；若该便签仍存在于数据库中，
+     * 则弹出操作对话框并开始播放铃声，否则直接结束界面。
+     */
+    private void showAlert() {
         Intent intent = getIntent();
 
         try {
             // 约定的 data URI 形如 content://.../note/<id>，路径段 0 是 "note"，段 1 才是便签 ID
             mNoteId = Long.valueOf(intent.getData().getPathSegments().get(1));
+            // 用户已经看到提醒，通知栏里的那条没有保留的必要
+            AlarmNotification.cancel(this, mNoteId);
             mSnippet = DataUtils.getSnippetById(this.getContentResolver(), mNoteId);
             // 摘要过长时截断，并拼接「更多内容请进入便签查看」之类的提示文案
             mSnippet = mSnippet.length() > SNIPPET_PREW_MAX_LEN ? mSnippet.substring(0,
@@ -190,7 +221,8 @@ public class AlarmAlertActivity extends Activity implements OnClickListener, OnD
             dialog.setNegativeButton(R.string.notealert_enter, this);
         }
         // 对话框消失（无论点击哪个按钮还是返回键）时统一回调 onDismiss，用于停止铃声并结束界面
-        dialog.show().setOnDismissListener(this);
+        mDialog = dialog.show();
+        mDialog.setOnDismissListener(this);
     }
 
     /**

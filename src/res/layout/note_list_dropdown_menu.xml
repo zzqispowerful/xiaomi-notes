@@ -26,6 +26,7 @@
             android:divider="?android:attr/listDividerAlertDialog"
             android:singleLine="true"
             android:gravity="left|center_vertical"
+            android:textColor="#FFEAD1AE"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             style="?android:attr/borderlessButtonStyle" />

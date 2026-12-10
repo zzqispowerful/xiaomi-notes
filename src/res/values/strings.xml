@@ -178,4 +178,17 @@
     <string name="trash_no_text">(No text)</string>
     <string name="trash_operation_failed">The operation failed</string>
 
+    <!-- Overflow menu, sorting, word count, reminder notification -->
+    <string name="menu_more">More options</string>
+    <string name="menu_sort">Sort by</string>
+    <string name="sort_by_modified">Modified time</string>
+    <string name="sort_by_created">Created time</string>
+    <string name="sort_by_content">First character</string>
+    <plurals name="word_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <string name="alarm_channel_name">Note reminders</string>
+    <string name="alarm_notification_title">Note reminder</string>
+
 </resources>

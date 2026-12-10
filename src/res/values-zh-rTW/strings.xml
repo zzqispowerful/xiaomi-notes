@@ -170,4 +170,16 @@
     <string name="trash_no_text">（無文字內容）</string>
     <string name="trash_operation_failed">操作失敗</string>
 
+    <!-- Overflow menu, sorting, word count, reminder notification -->
+    <string name="menu_more">更多選項</string>
+    <string name="menu_sort">排序方式</string>
+    <string name="sort_by_modified">修改時間</string>
+    <string name="sort_by_created">建立時間</string>
+    <string name="sort_by_content">內容首字</string>
+    <plurals name="word_count">
+        <item quantity="other">%d 字</item>
+    </plurals>
+    <string name="alarm_channel_name">便籤提醒</string>
+    <string name="alarm_notification_title">便籤提醒</string>
+
 </resources>
