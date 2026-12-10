@@ -50,15 +50,14 @@ public final class TrashManager {
                 continue;
             }
             long[] row = queryNote(resolver, id, NoteColumns.PARENT_ID);
-            // 已在回收站的不能再写一次，否则原文件夹会被记成回收站
-            if (row == null || row[0] == Notes.ID_TRASH_FOLER) {
-                continue;
+            // 不存在的记录跳过；已在回收站的不能再写一次，否则原文件夹会被记成回收站
+            if (row.length > 0 && row[0] != Notes.ID_TRASH_FOLER) {
+                operations.add(newUpdate(id)
+                        .withValue(NoteColumns.PARENT_ID, Notes.ID_TRASH_FOLER)
+                        .withValue(NoteColumns.ORIGIN_PARENT_ID, row[0])
+                        .withValue(NoteColumns.LOCAL_MODIFIED, 1)
+                        .build());
             }
-            operations.add(newUpdate(id)
-                    .withValue(NoteColumns.PARENT_ID, Notes.ID_TRASH_FOLER)
-                    .withValue(NoteColumns.ORIGIN_PARENT_ID, row[0])
-                    .withValue(NoteColumns.LOCAL_MODIFIED, 1)
-                    .build());
         }
         return apply(resolver, operations);
     }
@@ -77,9 +76,9 @@ public final class TrashManager {
             Log.e(TAG, "Don't delete system folder " + folderId);
             return false;
         }
-        Set<Long> children = queryChildIds(resolver, folderId);
-        // 便签没有移走时不能删文件夹，否则级联触发器会把它们物理删除
-        if (children == null || !moveToTrash(resolver, children)) {
+        Set<Long> children = new HashSet<>();
+        // 子便签列表查询失败或便签没有移走时不能删文件夹，否则级联触发器会把它们物理删除
+        if (!collectChildIds(resolver, folderId, children) || !moveToTrash(resolver, children)) {
             return false;
         }
         forgetOrigin(resolver, folderId);
@@ -100,7 +99,7 @@ public final class TrashManager {
         for (long id : ids) {
             long[] row = queryNote(resolver, id,
                     NoteColumns.PARENT_ID, NoteColumns.ORIGIN_PARENT_ID);
-            if (row == null || row[0] != Notes.ID_TRASH_FOLER) {
+            if (row.length == 0 || row[0] != Notes.ID_TRASH_FOLER) {
                 continue;
             }
             // 原文件夹记录用完即清零，避免下次被触发器移入回收站时沿用旧值
@@ -153,7 +152,7 @@ public final class TrashManager {
      */
     private static long findRestoreFolder(ContentResolver resolver, long originId) {
         long[] folder = queryNote(resolver, originId, NoteColumns.TYPE, NoteColumns.PARENT_ID);
-        if (folder == null) {
+        if (folder.length == 0) {
             return TrashPolicy.resolveRestoreFolder(originId, null, Notes.ID_ROOT_FOLDER);
         }
         return TrashPolicy.resolveRestoreFolder(originId, (int) folder[0], folder[1]);
@@ -180,13 +179,13 @@ public final class TrashManager {
      * @param resolver 内容解析器
      * @param id       记录 ID
      * @param columns  要读取的列
-     * @return 与 columns 顺序一致的值；记录不存在时返回 null
+     * @return 与 columns 顺序一致的值；记录不存在或查询失败时返回空数组
      */
     private static long[] queryNote(ContentResolver resolver, long id, String... columns) {
         try (Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI, columns,
                 NoteColumns.ID + "=?", new String[] { String.valueOf(id) }, null)) {
             if (cursor == null || !cursor.moveToFirst()) {
-                return null;
+                return new long[0];
             }
             long[] values = new long[columns.length];
             for (int i = 0; i < columns.length; i++) {
@@ -201,21 +200,22 @@ public final class TrashManager {
      *
      * @param resolver 内容解析器
      * @param folderId 文件夹 ID
-     * @return ID 集合；查询失败时返回 null（与「空文件夹」区分开）
+     * @param ids      接收结果的集合
+     * @return 查询成功返回 true；失败返回 false（与「空文件夹」区分开）
      */
-    private static Set<Long> queryChildIds(ContentResolver resolver, long folderId) {
+    private static boolean collectChildIds(ContentResolver resolver, long folderId,
+            Set<Long> ids) {
         try (Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String[] { NoteColumns.ID }, PARENT_SELECTION,
                 new String[] { String.valueOf(folderId) }, null)) {
             if (cursor == null) {
                 Log.e(TAG, "Query folder failed " + folderId);
-                return null;
+                return false;
             }
-            Set<Long> ids = new HashSet<>();
             while (cursor.moveToNext()) {
                 ids.add(cursor.getLong(0));
             }
-            return ids;
+            return true;
         }
     }
 

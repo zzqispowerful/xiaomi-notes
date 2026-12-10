@@ -358,7 +358,8 @@ public class BackupUtils {
                         folderName = folderCursor.getString(NOTE_COLUMN_SNIPPET);
                     }
                     if (!TextUtils.isEmpty(folderName)) {
-                        ps.println(String.format(getFormat(FORMAT_FOLDER_NAME), folderName));
+                        ps.printf(getFormat(FORMAT_FOLDER_NAME), folderName);
+                        ps.println();
                     }
                     exportFolderToText(folderCursor.getString(NOTE_COLUMN_ID), ps);
                 }
@@ -425,6 +426,9 @@ public class BackupUtils {
      * @param fileNameFormatResId 文件名格式字符串资源 ID
      * @return 导出文件（尚未创建内容）；目录不可用时返回 null
      */
+    // S5324：导出是用户主动发起的操作，目的就是让用户能取到这个文件，所以放在外部目录；
+    // 用应用专属目录而不是存储卡根目录以缩小暴露范围（Android 10 及以下，有存储权限的应用仍可读）
+    @SuppressWarnings("java:S5324")
     private static File generateFileMountedOnSDcard(Context context, int filePathResId, int fileNameFormatResId) {
         File root = context.getExternalFilesDir(null);
         if (root == null) {

@@ -3,3 +3,4 @@ tools/
 build/
 .gradle/
 local.properties
+.scannerwork/

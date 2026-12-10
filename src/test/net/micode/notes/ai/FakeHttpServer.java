@@ -33,12 +33,7 @@ final class FakeHttpServer {
         mStatus = status;
         mResponse = response;
         mSocket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
-        Thread thread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                serve();
-            }
-        });
+        Thread thread = new Thread(this::serve);
         thread.setDaemon(true);
         thread.start();
     }
