@@ -16,6 +16,7 @@
 
 package net.micode.notes.ui;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -378,6 +379,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mNotesListView.setLongClickable(false);
             mAddNewNote.setVisibility(View.GONE);
             showSelectionBar();
+            setSplitBarVisibility(View.VISIBLE);
             return true;
         }
 
@@ -469,6 +471,23 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mAddNewNote.setVisibility(View.VISIBLE);
             ((ViewGroup) findViewById(R.id.list_header)).removeView(mSelectionBar);
             mOverflowButton.setVisibility(View.VISIBLE);
+            setSplitBarVisibility(View.GONE);
+        }
+
+        /**
+         * 显示或收起「移动」「删除」所在的底部操作栏。
+         * <p>
+         * 主题把 ActionBar 设为不可见，退出多选后系统不会自己收起这条栏。
+         *
+         * @param visibility {@link View#VISIBLE} 或 {@link View#GONE}
+         */
+        @SuppressLint("DiscouragedApi") // 系统没有公开该视图的 ID 常量，只能按资源名查找
+        private void setSplitBarVisibility(int visibility) {
+            int id = getResources().getIdentifier("split_action_bar", "id", "android");
+            View bar = getWindow().getDecorView().findViewById(id);
+            if (bar != null) {
+                bar.setVisibility(visibility);
+            }
         }
 
         /**
@@ -1420,7 +1439,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * @param view     被长按的条目视图
      * @param position 在列表中的位置
      * @param id       条目 ID
-     * @return 文件夹菜单已在这里弹出时返回 true；其他情况返回 false，让系统继续默认的长按处理
+     * @return 长按的是便签或文件夹时返回 true（已处理，不再派发点击）；其他情况返回 false
      */
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
         if (view instanceof NotesListItem) {
