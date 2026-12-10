@@ -15,13 +15,14 @@
      limitations under the License.
 -->
 
+<!-- searchSuggestAuthority 必须与清单中 NotesProvider 的 authorities 一致，否则查不到任何结果 -->
 <searchable
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:label="@string/search_label"
     android:hint="@string/search_hint"
     android:searchMode="queryRewriteFromText"
 
-    android:searchSuggestAuthority="notes"
+    android:searchSuggestAuthority="micode_notes"
     android:searchSuggestIntentAction="android.intent.action.VIEW"
     android:searchSettingsDescription="@string/search_setting_description"
     android:includeInGlobalSearch="true" />
