@@ -68,7 +68,9 @@
     <string name="menu_move_parent_folder">上一級文件夾</string>
     <string name="info_note_enter_desktop">已添加到桌面</string>
     <string name="alert_title_delete">刪除</string>
-    <string name="alert_message_delete_notes">所選的 %d 條便籤將移入回收站，確認刪除嗎？</string>
+    <plurals name="alert_message_delete_notes">
+        <item quantity="other">所選的 %d 條便籤將移入回收站，確認刪除嗎？</item>
+    </plurals>
     <string name="alert_message_delete_note">該條便籤將移入回收站，確認刪除嗎？</string>
     <string name="alert_message_delete_folder">確認刪除該文件夾嗎？其中的便籤將移入回收站。</string>
     <string name="error_sdcard_unmounted">SD卡被佔用，不能操作</string>
@@ -152,7 +154,9 @@
     <string name="ai_consent_title">發送便籤內容？</string>
     <string name="ai_consent_message">便籤內容會發送給所配置的第三方服務。</string>
     <string name="ai_consent_agree">同意</string>
-    <string name="ai_truncated">正文過長，只發送前 %1$d 個字符，其餘內容保持不變</string>
+    <plurals name="ai_truncated">
+        <item quantity="other">正文過長，只發送前 %1$d 個字符，其餘內容保持不變</item>
+    </plurals>
     <string name="ai_error_network">網絡請求失敗，請檢查網絡和接口地址</string>
     <string name="ai_error_http">請求失敗（HTTP %1$d）：%2$s</string>
     <string name="ai_error_bad_response">服務返回的內容無法解析或爲空</string>

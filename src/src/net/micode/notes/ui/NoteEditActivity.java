@@ -720,6 +720,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
      */
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        // 新增的菜单项用 if 判断：新版构建工具里资源 ID 不再是编译期常量，不宜写进 case
+        if (item.getItemId() == R.id.menu_ai_assistant) {
+            mAiAssistant.showActionMenu();
+            return true;
+        }
         switch (item.getItemId()) {
             case R.id.menu_new_note:
                 createNewNote();
@@ -746,9 +751,6 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             case R.id.menu_list_mode:
                 mWorkingNote.setCheckListMode(mWorkingNote.getCheckListMode() == 0 ?
                         TextNote.MODE_CHECK_LIST : 0);
-                break;
-            case R.id.menu_ai_assistant:
-                mAiAssistant.showActionMenu();
                 break;
             case R.id.menu_share:
                 getWorkingText();

@@ -72,7 +72,10 @@
     <string name="info_note_enter_desktop">Note added to home</string>
     <string name="alert_message_delete_folder">Delete this folder? Its notes will be moved to the trash.</string>
     <string name="alert_title_delete">Delete selected notes</string>
-    <string name="alert_message_delete_notes">Move the selected %d notes to the trash?</string>
+    <plurals name="alert_message_delete_notes">
+        <item quantity="one">Move the selected %d note to the trash?</item>
+        <item quantity="other">Move the selected %d notes to the trash?</item>
+    </plurals>
     <string name="alert_message_delete_note">Move this note to the trash?</string>
     <string name="format_move_notes_to_folder">Have moved selected %1$d notes to %2$s folder</string>
     <!-- Error information -->
@@ -160,7 +163,10 @@
     <string name="ai_consent_title">Send note content?</string>
     <string name="ai_consent_message">The note content will be sent to the third-party service you configured.</string>
     <string name="ai_consent_agree">Agree</string>
-    <string name="ai_truncated">The note is too long: only the first %1$d characters are sent, the rest stays unchanged</string>
+    <plurals name="ai_truncated">
+        <item quantity="one">The note is too long: only the first %1$d character is sent, the rest stays unchanged</item>
+        <item quantity="other">The note is too long: only the first %1$d characters are sent, the rest stays unchanged</item>
+    </plurals>
     <string name="ai_error_network">Network request failed. Please check the connection and the API address.</string>
     <string name="ai_error_http">Request failed (HTTP %1$d): %2$s</string>
     <string name="ai_error_bad_response">The service returned an unreadable or empty reply</string>

@@ -163,7 +163,8 @@ public class AiAssistant {
     private void startRequest(AiConfig config, final AiAction action, String body) {
         int length = AiTextMerger.inputLength(body);
         if (length < body.length()) {
-            toast(mActivity.getString(R.string.ai_truncated, length));
+            toast(mActivity.getResources().getQuantityString(
+                    R.plurals.ai_truncated, length, length));
         }
         final String input = body.substring(0, length);
         final AiClient client = new AiClient(AiConfig.buildEndpoint(config.getBaseUrl()),

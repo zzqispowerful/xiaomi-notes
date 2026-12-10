@@ -67,7 +67,9 @@
     <string name="menu_move_parent_folder">上一级文件夹</string>
     <string name="info_note_enter_desktop">已添加到桌面</string>
     <string name="alert_title_delete">删除</string>
-    <string name="alert_message_delete_notes">所选的 %d 条便签将移入回收站，确认删除吗？</string>
+    <plurals name="alert_message_delete_notes">
+        <item quantity="other">所选的 %d 条便签将移入回收站，确认删除吗？</item>
+    </plurals>
     <string name="alert_message_delete_note">该条便签将移入回收站，确认删除吗？</string>
     <string name="alert_message_delete_folder">确认删除该文件夹吗？其中的便签将移入回收站。</string>
     <string name="format_move_notes_to_folder">已将所选 %1$d 条便签移到 %2$s 文件夹</string>
@@ -151,7 +153,9 @@
     <string name="ai_consent_title">发送便签内容？</string>
     <string name="ai_consent_message">便签内容会发送给所配置的第三方服务。</string>
     <string name="ai_consent_agree">同意</string>
-    <string name="ai_truncated">正文过长，只发送前 %1$d 个字符，其余内容保持不变</string>
+    <plurals name="ai_truncated">
+        <item quantity="other">正文过长，只发送前 %1$d 个字符，其余内容保持不变</item>
+    </plurals>
     <string name="ai_error_network">网络请求失败，请检查网络和接口地址</string>
     <string name="ai_error_http">请求失败（HTTP %1$d）：%2$s</string>
     <string name="ai_error_bad_response">服务返回的内容无法解析或为空</string>

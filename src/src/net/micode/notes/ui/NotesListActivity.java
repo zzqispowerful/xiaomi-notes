@@ -512,8 +512,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                     AlertDialog.Builder builder = new AlertDialog.Builder(NotesListActivity.this);
                     builder.setTitle(getString(R.string.alert_title_delete));
                     builder.setIcon(android.R.drawable.ic_dialog_alert);
-                    builder.setMessage(getString(R.string.alert_message_delete_notes,
-                                             mNotesListAdapter.getSelectedCount()));
+                    int selected = mNotesListAdapter.getSelectedCount();
+                    builder.setMessage(getResources().getQuantityString(
+                            R.plurals.alert_message_delete_notes, selected, selected));
                     builder.setPositiveButton(android.R.string.ok,
                                              new DialogInterface.OnClickListener() {
                                                  /**
@@ -1195,10 +1196,16 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      */
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        // 新增的菜单项用 if 判断：新版构建工具里资源 ID 不再是编译期常量，不宜写进 case
+        if (item.getItemId() == R.id.menu_sort) {
+            showSortOrderDialog();
+            return true;
+        }
+        if (item.getItemId() == R.id.menu_trash) {
+            startActivity(new Intent(this, TrashActivity.class));
+            return true;
+        }
         switch (item.getItemId()) {
-            case R.id.menu_sort:
-                showSortOrderDialog();
-                break;
             case R.id.menu_new_folder: {
                 showCreateOrModifyFolderDialog(true);
                 break;
@@ -1231,9 +1238,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             }
             case R.id.menu_search:
                 onSearchRequested();
-                break;
-            case R.id.menu_trash:
-                startActivity(new Intent(this, TrashActivity.class));
                 break;
             default:
                 break;

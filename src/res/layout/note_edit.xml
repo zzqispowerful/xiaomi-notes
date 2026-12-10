@@ -47,7 +47,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
-                android:layout_marginRight="8dip"
+                android:layout_marginEnd="8dip"
                 android:singleLine="true"
                 android:textAppearance="@style/TextAppearanceSecondaryItem" />
 
@@ -74,7 +74,7 @@
                 android:layout_width="@dimen/overflow_button_size"
                 android:layout_height="@dimen/overflow_button_size"
                 android:layout_gravity="center_vertical"
-                android:layout_marginRight="@dimen/overflow_margin_color_button"
+                android:layout_marginEnd="@dimen/overflow_margin_color_button"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@string/menu_more"
                 android:focusable="false"

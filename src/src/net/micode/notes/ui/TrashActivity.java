@@ -26,6 +26,7 @@ import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.TrashManager;
 
+import java.lang.ref.WeakReference;
 import java.util.Collections;
 
 /**
@@ -93,7 +94,7 @@ public class TrashActivity extends Activity {
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);
         }
-        mQueryHandler = createQueryHandler();
+        mQueryHandler = new TrashQueryHandler(this);
         mAdapter = createAdapter();
         mListView = (ListView) findViewById(R.id.lv_trash);
         mListView.setAdapter(mAdapter);
@@ -143,25 +144,15 @@ public class TrashActivity extends Activity {
     }
 
     /**
-     * @return 把查询结果交给列表的异步查询处理器
+     * 把查询结果交给列表。
+     *
+     * @param cursor 回收站查询结果
      */
-    private AsyncQueryHandler createQueryHandler() {
-        return new AsyncQueryHandler(getContentResolver()) {
-            @Override
-            protected void onQueryComplete(int token, Object cookie, Cursor cursor) {
-                // 页面已销毁时没人再接管游标，必须就地关闭
-                if (isDestroyed()) {
-                    if (cursor != null) {
-                        cursor.close();
-                    }
-                    return;
-                }
-                mAdapter.changeCursor(cursor);
-                // 查询返回后才挂空视图，避免加载中先闪一下「回收站是空的」
-                mListView.setEmptyView(findViewById(R.id.tv_trash_empty));
-                mEmptyButton.setEnabled(mAdapter.getCount() > 0);
-            }
-        };
+    private void showNotes(Cursor cursor) {
+        mAdapter.changeCursor(cursor);
+        // 查询返回后才挂空视图，避免加载中先闪一下「回收站是空的」
+        mListView.setEmptyView(findViewById(R.id.tv_trash_empty));
+        mEmptyButton.setEnabled(mAdapter.getCount() > 0);
     }
 
     /**
@@ -236,12 +227,7 @@ public class TrashActivity extends Activity {
      * @param noteId 便签 ID
      */
     private void restoreNote(final long noteId) {
-        runOperation(new TrashOperation() {
-            @Override
-            public boolean execute(ContentResolver resolver) {
-                return TrashManager.restore(resolver, Collections.singleton(noteId));
-            }
-        });
+        runOperation(restoreOperation(noteId));
     }
 
     /**
@@ -251,24 +237,42 @@ public class TrashActivity extends Activity {
      */
     private void confirmDeleteForever(final long noteId) {
         confirm(R.string.trash_delete_forever, R.string.trash_confirm_delete,
-                new TrashOperation() {
-                    @Override
-                    public boolean execute(ContentResolver resolver) {
-                        return TrashManager.deleteForever(resolver,
-                                Collections.singleton(noteId));
-                    }
-                });
+                deleteOperation(noteId));
     }
 
     /** 二次确认后清空回收站。 */
     private void confirmEmptyTrash() {
-        confirm(R.string.trash_empty_button, R.string.trash_confirm_empty, new TrashOperation() {
+        confirm(R.string.trash_empty_button, R.string.trash_confirm_empty, emptyOperation());
+    }
+
+    // 下面三个工厂方法特意声明为 static：匿名类因此不会隐式引用 Activity
+
+    private static TrashOperation restoreOperation(final long noteId) {
+        return new TrashOperation() {
+            @Override
+            public boolean execute(ContentResolver resolver) {
+                return TrashManager.restore(resolver, Collections.singleton(noteId));
+            }
+        };
+    }
+
+    private static TrashOperation deleteOperation(final long noteId) {
+        return new TrashOperation() {
+            @Override
+            public boolean execute(ContentResolver resolver) {
+                return TrashManager.deleteForever(resolver, Collections.singleton(noteId));
+            }
+        };
+    }
+
+    private static TrashOperation emptyOperation() {
+        return new TrashOperation() {
             @Override
             public boolean execute(ContentResolver resolver) {
                 TrashManager.emptyTrash(resolver);
                 return true;
             }
-        });
+        };
     }
 
     /**
@@ -298,25 +302,66 @@ public class TrashActivity extends Activity {
      *
      * @param operation 要执行的操作
      */
-    private void runOperation(final TrashOperation operation) {
-        final ContentResolver resolver = getContentResolver();
-        new AsyncTask<Void, Void, Boolean>() {
-            @Override
-            protected Boolean doInBackground(Void... unused) {
-                return operation.execute(resolver);
-            }
+    private void runOperation(TrashOperation operation) {
+        new OperationTask(this, operation).execute();
+    }
 
-            @Override
-            protected void onPostExecute(Boolean success) {
-                if (isDestroyed()) {
-                    return;
-                }
-                if (!success) {
-                    Toast.makeText(TrashActivity.this, R.string.trash_operation_failed,
-                            Toast.LENGTH_SHORT).show();
-                }
-                startQuery();
+    /**
+     * 后台操作结束后在主线程收尾。
+     *
+     * @param success 操作是否成功
+     */
+    private void onOperationFinished(boolean success) {
+        if (!success) {
+            Toast.makeText(this, R.string.trash_operation_failed, Toast.LENGTH_SHORT).show();
+        }
+        startQuery();
+    }
+
+    /** 静态类加弱引用：查询还没返回时，不会拖住已经关闭的页面。 */
+    private static final class TrashQueryHandler extends AsyncQueryHandler {
+        private final WeakReference<TrashActivity> mActivity;
+
+        TrashQueryHandler(TrashActivity activity) {
+            super(activity.getContentResolver());
+            mActivity = new WeakReference<TrashActivity>(activity);
+        }
+
+        @Override
+        protected void onQueryComplete(int token, Object cookie, Cursor cursor) {
+            TrashActivity activity = mActivity.get();
+            if (activity != null && !activity.isDestroyed()) {
+                activity.showNotes(cursor);
+            } else if (cursor != null) {
+                // 页面已销毁时没人再接管游标，必须就地关闭
+                cursor.close();
             }
-        }.execute();
+        }
+    }
+
+    /** 在后台线程执行一项回收站操作，同样只弱引用页面。 */
+    private static final class OperationTask extends AsyncTask<Void, Void, Boolean> {
+        private final WeakReference<TrashActivity> mActivity;
+        private final ContentResolver mResolver;
+        private final TrashOperation mOperation;
+
+        OperationTask(TrashActivity activity, TrashOperation operation) {
+            mActivity = new WeakReference<TrashActivity>(activity);
+            mResolver = activity.getContentResolver();
+            mOperation = operation;
+        }
+
+        @Override
+        protected Boolean doInBackground(Void... unused) {
+            return mOperation.execute(mResolver);
+        }
+
+        @Override
+        protected void onPostExecute(Boolean success) {
+            TrashActivity activity = mActivity.get();
+            if (activity != null && !activity.isDestroyed()) {
+                activity.onOperationFinished(success);
+            }
+        }
     }
 }
