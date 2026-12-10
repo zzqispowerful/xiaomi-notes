@@ -5,15 +5,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.AsyncQueryHandler;
 import android.content.ContentResolver;
-import android.content.DialogInterface;
 import android.database.Cursor;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.view.MenuItem;
-import android.view.View;
-import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.ListView;
 import android.widget.SimpleCursorAdapter;
@@ -98,19 +95,10 @@ public class TrashActivity extends Activity {
         mAdapter = createAdapter();
         mListView = (ListView) findViewById(R.id.lv_trash);
         mListView.setAdapter(mAdapter);
-        mListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                showNoteDialog(id, ((Cursor) mAdapter.getItem(position)).getString(COLUMN_SNIPPET));
-            }
-        });
+        mListView.setOnItemClickListener((parent, view, position, id) ->
+                showNoteDialog(id, ((Cursor) mAdapter.getItem(position)).getString(COLUMN_SNIPPET)));
         mEmptyButton = (Button) findViewById(R.id.btn_empty_trash);
-        mEmptyButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmEmptyTrash();
-            }
-        });
+        mEmptyButton.setOnClickListener(v -> confirmEmptyTrash());
     }
 
     /** 每次可见时重新查询，反映离开期间的变化。 */
@@ -163,16 +151,12 @@ public class TrashActivity extends Activity {
                 android.R.layout.simple_list_item_2, null,
                 new String[] { NoteColumns.SNIPPET, NoteColumns.MODIFIED_DATE },
                 new int[] { android.R.id.text1, android.R.id.text2 }, 0);
-        adapter.setViewBinder(new SimpleCursorAdapter.ViewBinder() {
-            @Override
-            public boolean setViewValue(View view, Cursor cursor, int columnIndex) {
-                String text = columnIndex == COLUMN_MODIFIED_DATE
-                        ? DateUtils.formatDateTime(TrashActivity.this,
-                                cursor.getLong(columnIndex), DATE_FLAGS)
-                        : getSummary(cursor.getString(columnIndex));
-                ((TextView) view).setText(text);
-                return true;
-            }
+        adapter.setViewBinder((view, cursor, columnIndex) -> {
+            String text = columnIndex == COLUMN_MODIFIED_DATE
+                    ? DateUtils.formatDateTime(this, cursor.getLong(columnIndex), DATE_FLAGS)
+                    : getSummary(cursor.getString(columnIndex));
+            ((TextView) view).setText(text);
+            return true;
         });
         return adapter;
     }
@@ -208,14 +192,11 @@ public class TrashActivity extends Activity {
         };
         new AlertDialog.Builder(this)
                 .setTitle(getSummary(snippet))
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (which == ITEM_RESTORE) {
-                            restoreNote(noteId);
-                        } else {
-                            confirmDeleteForever(noteId);
-                        }
+                .setItems(items, (dialog, which) -> {
+                    if (which == ITEM_RESTORE) {
+                        restoreNote(noteId);
+                    } else {
+                        confirmDeleteForever(noteId);
                     }
                 })
                 .show();
@@ -245,33 +226,20 @@ public class TrashActivity extends Activity {
         confirm(R.string.trash_empty_button, R.string.trash_confirm_empty, emptyOperation());
     }
 
-    // 下面三个工厂方法特意声明为 static：匿名类因此不会隐式引用 Activity
+    // 下面三个工厂方法特意声明为 static：返回的 lambda 因此不可能捕获 Activity
 
     private static TrashOperation restoreOperation(final long noteId) {
-        return new TrashOperation() {
-            @Override
-            public boolean execute(ContentResolver resolver) {
-                return TrashManager.restore(resolver, Collections.singleton(noteId));
-            }
-        };
+        return resolver -> TrashManager.restore(resolver, Collections.singleton(noteId));
     }
 
     private static TrashOperation deleteOperation(final long noteId) {
-        return new TrashOperation() {
-            @Override
-            public boolean execute(ContentResolver resolver) {
-                return TrashManager.deleteForever(resolver, Collections.singleton(noteId));
-            }
-        };
+        return resolver -> TrashManager.deleteForever(resolver, Collections.singleton(noteId));
     }
 
     private static TrashOperation emptyOperation() {
-        return new TrashOperation() {
-            @Override
-            public boolean execute(ContentResolver resolver) {
-                TrashManager.emptyTrash(resolver);
-                return true;
-            }
+        return resolver -> {
+            TrashManager.emptyTrash(resolver);
+            return true;
         };
     }
 
@@ -287,12 +255,7 @@ public class TrashActivity extends Activity {
                 .setTitle(titleId)
                 .setIcon(android.R.drawable.ic_dialog_alert)
                 .setMessage(messageId)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        runOperation(operation);
-                    }
-                })
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> runOperation(operation))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }

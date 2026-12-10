@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.util.Log;
 import android.widget.ProgressBar;
@@ -74,14 +73,11 @@ public class AiAssistant {
         items[actions.length] = mActivity.getString(R.string.ai_settings_title);
         show(new AlertDialog.Builder(mActivity)
                 .setTitle(R.string.menu_ai_assistant)
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (which < actions.length) {
-                            prepare(actions[which]);
-                        } else {
-                            openSettings();
-                        }
+                .setItems(items, (dialog, which) -> {
+                    if (which < actions.length) {
+                        prepare(actions[which]);
+                    } else {
+                        openSettings();
                     }
                 }));
     }
@@ -125,12 +121,7 @@ public class AiAssistant {
         show(new AlertDialog.Builder(mActivity)
                 .setMessage(R.string.ai_not_configured)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.ai_go_settings, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        openSettings();
-                    }
-                }));
+                .setPositiveButton(R.string.ai_go_settings, (dialog, which) -> openSettings()));
     }
 
     /**
@@ -144,14 +135,10 @@ public class AiAssistant {
                 .setTitle(R.string.ai_consent_title)
                 .setMessage(R.string.ai_consent_message)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.ai_consent_agree,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                config.setConsentGiven();
-                                startRequest(config, action, body);
-                            }
-                        }));
+                .setPositiveButton(R.string.ai_consent_agree, (dialog, which) -> {
+                    config.setConsentGiven();
+                    startRequest(config, action, body);
+                }));
     }
 
     /**
@@ -171,12 +158,7 @@ public class AiAssistant {
                 config.getApiKey(), config.getModel());
         showProgress();
         final int serial = ++mRequestSerial;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                request(client, action, input, serial);
-            }
-        }).start();
+        new Thread(() -> request(client, action, input, serial)).start();
     }
 
     /**
@@ -186,19 +168,16 @@ public class AiAssistant {
         show(new AlertDialog.Builder(mActivity)
                 .setMessage(R.string.ai_loading)
                 .setView(new ProgressBar(mActivity))
-                .setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        mRequestSerial++;
-                    }
-                })
-                .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                    @Override
-                    public void onCancel(DialogInterface dialog) {
-                        mRequestSerial++;
-                    }
-                }));
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> cancelRequest())
+                .setOnCancelListener(dialog -> cancelRequest()));
         keepOnOutsideTouch();
+    }
+
+    /**
+     * 放弃进行中的请求：序号一变，迟到的结果就会被丢弃。
+     */
+    private void cancelRequest() {
+        mRequestSerial++;
     }
 
     /**
@@ -220,22 +199,16 @@ public class AiAssistant {
     private void request(AiClient client, final AiAction action, String input, final int serial) {
         try {
             final String reply = client.chat(action.getSystemPrompt(), input);
-            mActivity.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (isCurrent(serial)) {
-                        showResult(action, reply);
-                    }
+            mActivity.runOnUiThread(() -> {
+                if (isCurrent(serial)) {
+                    showResult(action, reply);
                 }
             });
         } catch (final AiException e) {
             Log.e(TAG, "AI request failed: " + e.getReason(), e);
-            mActivity.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (isCurrent(serial)) {
-                        showError(e);
-                    }
+            mActivity.runOnUiThread(() -> {
+                if (isCurrent(serial)) {
+                    showError(e);
                 }
             });
         }
@@ -259,18 +232,9 @@ public class AiAssistant {
                 .setTitle(R.string.ai_result_title)
                 .setMessage(reply)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.ai_copy, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        copy(reply);
-                    }
-                })
-                .setPositiveButton(action.getApplyTextId(), new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        apply(action, reply);
-                    }
-                }));
+                .setNeutralButton(R.string.ai_copy, (dialog, which) -> copy(reply))
+                .setPositiveButton(action.getApplyTextId(),
+                        (dialog, which) -> apply(action, reply)));
         keepOnOutsideTouch();
     }
 

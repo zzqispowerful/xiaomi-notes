@@ -273,13 +273,8 @@ public class TaskList extends Node {
                     Log.e(TAG, "gtask id doesn't match");
                     return SYNC_ACTION_ERROR;
                 }
-                if (c.getLong(SqlNote.SYNC_ID_COLUMN) == getLastModified()) {
-                    // local modification only
-                    return SYNC_ACTION_UPDATE_REMOTE;
-                } else {
-                    // for folder conflicts, just apply local modification
-                    return SYNC_ACTION_UPDATE_REMOTE;
-                }
+                // local modification only, or a folder conflict: both apply local modification
+                return SYNC_ACTION_UPDATE_REMOTE;
             }
         } catch (Exception e) {
             // 任意异常都记录日志，并落到末尾返回 ERROR。

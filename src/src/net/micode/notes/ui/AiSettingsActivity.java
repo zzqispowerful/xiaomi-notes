@@ -4,7 +4,6 @@ import android.app.ActionBar;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.MenuItem;
-import android.view.View;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -42,12 +41,7 @@ public class AiSettingsActivity extends Activity {
         mApiKeyView.setText(config.getApiKey());
         mModelView.setText(config.getModel());
 
-        findViewById(R.id.btn_ai_save).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                save();
-            }
-        });
+        findViewById(R.id.btn_ai_save).setOnClickListener(v -> save());
     }
 
     /**

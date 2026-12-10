@@ -153,7 +153,7 @@ public class GTaskClient {
         // we suppose that the cookie would expire after 5 minutes
         // then we need to re-login
         // 假定 Cookie 5 分钟后过期：1000 毫秒 × 60 × 5
-        final long interval = 1000 * 60 * 5;
+        final long interval = 1000L * 60 * 5;
         // 超过有效期，强制把状态置回未登录以刷新会话
         if (mLastLoginTime + interval < System.currentTimeMillis()) {
             mLoggedin = false;
