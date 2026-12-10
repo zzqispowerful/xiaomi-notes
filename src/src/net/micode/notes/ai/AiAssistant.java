@@ -168,9 +168,16 @@ public class AiAssistant {
         show(new AlertDialog.Builder(mActivity)
                 .setMessage(R.string.ai_loading)
                 .setView(new ProgressBar(mActivity))
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> mRequestSerial++)
-                .setOnCancelListener(dialog -> mRequestSerial++));
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> cancelRequest())
+                .setOnCancelListener(dialog -> cancelRequest()));
         keepOnOutsideTouch();
+    }
+
+    /**
+     * 放弃进行中的请求：序号一变，迟到的结果就会被丢弃。
+     */
+    private void cancelRequest() {
+        mRequestSerial++;
     }
 
     /**
