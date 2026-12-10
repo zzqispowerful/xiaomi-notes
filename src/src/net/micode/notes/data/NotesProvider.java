@@ -33,6 +33,7 @@ import net.micode.notes.R;
 import net.micode.notes.data.Notes.DataColumns;
 import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.data.NotesDatabaseHelper.TABLE;
+import net.micode.notes.tool.SqlUtils;
 
 
 /**
@@ -100,11 +101,12 @@ public class NotesProvider extends ContentProvider {
     /**
      * 全文（实际是 SNIPPET 上的 LIKE）搜索 SQL。
      * <p>排除回收站中的便签（PARENT_ID <> ID_TRASH_FOLER），并只取 TYPE_NOTE，
-     * 避免把文件夹行也当成搜索结果；'?' 由 query 里格式化成 %关键词% 后绑定。</p>
+     * 避免把文件夹行也当成搜索结果；'?' 由 query 里格式化成 %关键词% 后绑定。
+     * 关键词中的 '%'、'_' 已用 {@link SqlUtils#escapeLike(String)} 转义，因此要带 ESCAPE 子句。</p>
      */
-    private static String NOTES_SNIPPET_SEARCH_QUERY = "SELECT " + NOTES_SEARCH_PROJECTION
+    private static final String NOTES_SNIPPET_SEARCH_QUERY = "SELECT " + NOTES_SEARCH_PROJECTION
         + " FROM " + TABLE.NOTE
-        + " WHERE " + NoteColumns.SNIPPET + " LIKE ?"
+        + " WHERE " + NoteColumns.SNIPPET + " LIKE ? ESCAPE '\\'"
         + " AND " + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER
         + " AND " + NoteColumns.TYPE + "=" + Notes.TYPE_NOTE;
 
@@ -180,8 +182,8 @@ public class NotesProvider extends ContentProvider {
                 }
 
                 try {
-                    // 拼成 %关键词% 作为 LIKE 的模糊匹配参数；%% 是转义后的字面 '%'
-                    searchString = String.format("%%%s%%", searchString);
+                    // 拼成 %关键词% 作为 LIKE 的模糊匹配参数；关键词本身先转义，按字面匹配
+                    searchString = "%" + SqlUtils.escapeLike(searchString) + "%";
                     c = db.rawQuery(NOTES_SNIPPET_SEARCH_QUERY,
                             new String[] { searchString });
                 } catch (IllegalStateException ex) {
@@ -368,39 +370,15 @@ public class NotesProvider extends ContentProvider {
 
     /**
      * 用一条手写 UPDATE 语句把受影响便签的 version 列 +1，供同步方识别本地变更。
-     * <p>因为 db.update 不支持在 SET 中做列自增，所以这里拼接 SQL 并 execSQL；
-     * selection 中的 '?' 被逐个替换成 selectionArgs 的实参，故调用方条件须与参数对应。</p>
+     * <p>因为 db.update 不支持在 SET 中做列自增，所以这里用 execSQL；
+     * 语句由 {@link SqlUtils} 拼装，selection 中的 '?' 保留占位，实参走参数绑定。</p>
      * @param id 单条便签 ID；小于等于 0 时表示按 selection 批量更新
      * @param selection 调用方的 WHERE 条件
      * @param selectionArgs 条件中 '?' 的实参
      */
     private void increaseNoteVersion(long id, String selection, String[] selectionArgs) {
-        // 预估初始容量 120，减少 StringBuilder 扩容次数
-        StringBuilder sql = new StringBuilder(120);
-        sql.append("UPDATE ");
-        sql.append(TABLE.NOTE);
-        sql.append(" SET ");
-        sql.append(NoteColumns.VERSION);
-        sql.append("=" + NoteColumns.VERSION + "+1 ");
-
-        // 只有指定 ID 或自带条件时才需要 WHERE，否则会更新整张表
-        if (id > 0 || !TextUtils.isEmpty(selection)) {
-            sql.append(" WHERE ");
-        }
-        if (id > 0) {
-            sql.append(NoteColumns.ID + "=" + String.valueOf(id));
-        }
-        if (!TextUtils.isEmpty(selection)) {
-            // 有 ID 时条件要带 AND 前缀；无 ID 时直接把原条件放在 WHERE 之后
-            String selectString = id > 0 ? parseSelection(selection) : selection;
-            // execSQL 不走 '?' 绑定，因此把参数按顺序替换进 SQL 字符串
-            for (String args : selectionArgs) {
-                selectString = selectString.replaceFirst("\\?", args);
-            }
-            sql.append(selectString);
-        }
-
-        mHelper.getWritableDatabase().execSQL(sql.toString());
+        mHelper.getWritableDatabase().execSQL(SqlUtils.buildIncreaseVersionSql(id, selection),
+                SqlUtils.buildBindArgs(selection, selectionArgs));
     }
 
     /**

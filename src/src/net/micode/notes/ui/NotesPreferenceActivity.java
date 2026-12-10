@@ -74,6 +74,9 @@ public class NotesPreferenceActivity extends PreferenceActivity {
     // 偏好键：账号设置分类（用于定位界面中的 PreferenceCategory）。
     private static final String PREFERENCE_SYNC_ACCOUNT_KEY = "pref_sync_account_key";
 
+    // 偏好键：AI 助手设置入口。
+    private static final String PREFERENCE_AI_SETTINGS_KEY = "pref_key_ai_settings";
+
     // 启动添加账号界面时传入的 authorities 过滤键。
     private static final String AUTHORITIES_FILTER_KEY = "authorities";
 
@@ -104,6 +107,9 @@ public class NotesPreferenceActivity extends PreferenceActivity {
 
         addPreferencesFromResource(R.xml.preferences);
         mAccountCategory = (PreferenceCategory) findPreference(PREFERENCE_SYNC_ACCOUNT_KEY);
+        // 用代码指定目标页面，避免在 XML 里写死包名。
+        findPreference(PREFERENCE_AI_SETTINGS_KEY)
+                .setIntent(new Intent(this, AiSettingsActivity.class));
         mReceiver = new GTaskReceiver();
         IntentFilter filter = new IntentFilter();
         filter.addAction(GTaskSyncService.GTASK_SERVICE_BROADCAST_NAME);

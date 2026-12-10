@@ -27,4 +27,12 @@
             android:title="@string/preferences_bg_random_appear_title"
             android:defaultValue="false" />
     </PreferenceCategory>
+
+    <!-- AI 助手设置入口，点击后跳转的 Intent 在 NotesPreferenceActivity 中设置 -->
+    <PreferenceCategory>
+        <Preference
+            android:key="pref_key_ai_settings"
+            android:title="@string/ai_settings_title"
+            android:summary="@string/ai_settings_summary" />
+    </PreferenceCategory>
 </PreferenceScreen>

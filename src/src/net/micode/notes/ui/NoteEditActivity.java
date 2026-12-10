@@ -53,6 +53,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import net.micode.notes.R;
+import net.micode.notes.ai.AiAssistant;
 import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.TextNote;
 import net.micode.notes.model.WorkingNote;
@@ -77,7 +78,7 @@ import java.util.regex.Pattern;
  *
  * 职责：依据启动 Intent 的 action（ACTION_VIEW 打开已有笔记 / ACTION_INSERT_OR_EDIT 新建笔记）
  * 初始化 WorkingNote；渲染正文、背景色、字体大小、提醒时间与清单（check list）模式；处理分享、
- * 发送到桌面、删除、设置闹钟提醒等菜单操作；在生命周期回调（onPause / onSaveInstanceState /
+ * 发送到桌面、删除、设置闹钟提醒、AI 助手等菜单操作；在生命周期回调（onPause / onSaveInstanceState /
  * onBackPressed）里把编辑内容保存回数据库，并按需刷新桌面小部件。
  *
  * 主要协作类：WorkingNote（内存中的笔记模型，通过 NoteSettingChangedListener 回调本页刷新界面）、
@@ -191,6 +192,27 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     private String mUserQuery;
     // 由 mUserQuery 编译出的正则，配合 Matcher 给正文加背景高亮
     private Pattern mPattern;
+
+    // AI 助手控制器，通过下面的 NoteBody 实现读写正文
+    private final AiAssistant mAiAssistant = new AiAssistant(this, new AiAssistant.NoteBody() {
+        @Override
+        public String getText() {
+            return mNoteEditor.getText().toString();
+        }
+
+        @Override
+        public void setText(String text) {
+            mNoteEditor.setText(text);
+            mNoteEditor.setSelection(mNoteEditor.getText().length());
+            // 立即同步到 WorkingNote，之后由 onPause / onBackPressed 的 saveNote 落库
+            getWorkingText();
+        }
+
+        @Override
+        public boolean isCheckListMode() {
+            return mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST;
+        }
+    });
 
     /**
      * 生命周期：创建页面。设置布局，按启动 Intent 初始化笔记状态，最后初始化界面控件资源。
@@ -390,6 +412,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        // 即将换成另一条笔记，进行中的 AI 请求结果不能写到新笔记上
+        mAiAssistant.dismiss();
         initActivityState(intent);
     }
 
@@ -503,6 +527,15 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             Log.d(TAG, "Note data was saved with length:" + mWorkingNote.getContent().length());
         }
         clearSettingState();
+    }
+
+    /**
+     * 生命周期：销毁页面时关闭 AI 对话框并作废进行中的请求，避免窗口泄漏。
+     */
+    @Override
+    protected void onDestroy() {
+        mAiAssistant.dismiss();
+        super.onDestroy();
     }
 
     /**
@@ -631,7 +664,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     /**
-     * 生命周期：处理选项菜单点击，分发到新建、删除、字号、清单模式、分享、发送到桌面、
+     * 生命周期：处理选项菜单点击，分发到新建、删除、字号、清单模式、AI 助手、分享、发送到桌面、
      * 设置 / 删除提醒等动作；删除操作先弹确认框。
      * @param item 被点击的菜单项
      * @return 固定返回 true 表示事件已消费
@@ -664,6 +697,9 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             case R.id.menu_list_mode:
                 mWorkingNote.setCheckListMode(mWorkingNote.getCheckListMode() == 0 ?
                         TextNote.MODE_CHECK_LIST : 0);
+                break;
+            case R.id.menu_ai_assistant:
+                mAiAssistant.showActionMenu();
                 break;
             case R.id.menu_share:
                 getWorkingText();

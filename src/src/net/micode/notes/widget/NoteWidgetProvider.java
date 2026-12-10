@@ -131,11 +131,11 @@ public abstract class NoteWidgetProvider extends AppWidgetProvider {
                 Cursor c = getNoteWidgetInfo(context, appWidgetIds[i]);
                 if (c != null && c.moveToFirst()) {
                     // 一个 widget_id 理论上只能绑定一条便签；多于一条说明数据异常，
-                    // 记日志后直接返回（此处 return 会中断整批部件的刷新）
+                    // 记日志后只跳过这一个部件，同批次其余部件照常刷新
                     if (c.getCount() > 1) {
                         Log.e(TAG, "Multiple message with same widget id:" + appWidgetIds[i]);
                         c.close();
-                        return;
+                        continue;
                     }
                     snippet = c.getString(COLUMN_SNIPPET);
                     bgId = c.getInt(COLUMN_BG_COLOR_ID);
