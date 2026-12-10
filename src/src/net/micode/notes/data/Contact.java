@@ -90,6 +90,11 @@ public class Contact {
             }
             Log.d(TAG, "No contact matched with number:" + phoneNumber);
             return null;
+        } catch (SecurityException e) {
+            // 用户未授予读取联系人权限：按"查无此人"处理，列表退回显示号码；
+            // 结果不写缓存，之后授权了就能立即生效
+            Log.w(TAG, "No permission to read contacts", e);
+            return null;
         } catch (IndexOutOfBoundsException e) {
             // 取列越界说明提供者返回的游标与投影不符，记日志并按"查无此人"处理
             Log.e(TAG, "Cursor get string error", e);

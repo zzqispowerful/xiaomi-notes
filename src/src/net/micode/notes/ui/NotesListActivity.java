@@ -1429,6 +1429,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 } else {
                     Log.e(TAG, "startActionMode fails");
                 }
+                // 必须消费长按事件，否则松手时还会派发一次点击，把刚勾上的条目又取消掉
+                return true;
             } else if (mFocusNoteDataItem.getType() == Notes.TYPE_FOLDER) {
                 mNotesListView.setOnCreateContextMenuListener(mFolderOnCreateContextMenuListener);
                 mNotesListView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
